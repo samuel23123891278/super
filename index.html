@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head
+  <!-- Added for mobile / WebView compatibility -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <!-- Improve touch responsiveness in WebView and mobile -->
+  <style>
+    /* prevent text-selection weirdness on mobile */
+    body, button, a, input { -webkit-user-select: none; -webkit-touch-callout: none; }
+    /* ensure clickable elements have pointer cursor on desktop too */
+    button, a[role="button"], .btn { cursor: pointer; -webkit-tap-highlight-color: rgba(0,0,0,0.05); }
+  </style>
+>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Comparador de Precios de Supermercados</title>
+<!-- Carga de Tailwind CSS para estilos rápidos y responsivos -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Carga de html2canvas.js para generar imágenes (JPG) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+        /* Estilos personalizados para la fuente y algunos elementos */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 1rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: separate; /* Permite bordes redondeados en la tabla */
+            border-spacing: 0;
+            overflow: hidden; /* Asegura que los bordes redondeados se apliquen correctamente */
+            border-radius: 0.75rem; /* rounded-xl */
+        }
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0; /* gray-200 */
+        }
+        th {
+            background-color: #4c51bf; /* indigo-700 */
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        tr:nth-child(even) {
+            background-color: #f7fafc; /* gray-50 */
+        }
+        tr:hover {
+            background-color: #edf2f7; /* gray-100 */
+        }
+        .best-price {
+            background-color: #d1fae5; /* green-100 */
+            font-weight: bold;
+            color: #065f46; /* green-800 */
+        }
+        .header-title {
+            background: linear-gradient(to right, #4c51bf, #667eea); /* indigo-700 to indigo-500 */
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap; /* Permite que los elementos se envuelvan en pantallas pequeñas */
+            position: relative; /* Para posicionar las sugerencias */
+        }
+        .input-group input, .input-group select {
+            padding: 0.75rem 1rem;
+            border: 1px solid #cbd5e0; /* gray-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            font-size: 1rem;
+            flex-grow: 1; /* Permite que los inputs crezcan */
+            min-width: 180px; /* Ancho mínimo para inputs */
+        }
+        .action-button {
+            padding: 0.75rem 1.5rem;
+            background-color: #4c51bf; /* indigo-700 */
+            color: white;
+            border-radius: 0.5rem; /* rounded-lg */
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .action-button:hover {
+            background-color: #3b408e; /* dark indigo */
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        .action-button.secondary {
+            background-color: #6b7280; /* gray-500 */
+        }
+        .action-button.secondary:hover {
+            background-color: #4b5563; /* gray-700 */
+        }
+
+        /* Estilos para las sugerencias */
+        #suggestionsBox {
+            position: absolute;
+            top: 100%; /* Debajo del input */
+            left: 0;
+            right: 0;
+            background-color: white;
+            border: 1px solid #cbd5e0;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 0.25rem; /* Pequeño espacio entre input y sugerencias */
+            width: calc(100% - 2rem); /* Ajustar al ancho del contenedor input-group */
+            left: 1rem; /* Ajustar posición para que coincida con el input */
+            right: 1rem;
+        }
+        .suggestion-item {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .suggestion-item:hover {
+            background-color: #f0f2f5;
+        }
+        .suggestion-item:not(:last-child) {
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        /* Estilos para el modal de ayuda */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+            max-width: 600px; /* Más ancho para el chat */
+            width: 90%;
+            position: absolute; /* Cambiado de fixed para permitir arrastrar */
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 300px;
+            min-height: 350px;
+            resize: both; /* Permite redimensionar en todas direcciones */
+            overflow: auto; /* Para que el contenido se desplace si se reduce mucho */
+        }
+        .modal-header-draggable {
+            cursor: grab;
+            padding: 0.5rem 1rem;
+            background-color: #f0f2f5;
+            border-top-left-radius: 0.75rem;
+            border-top-right-radius: 0.75rem;
+            margin: -2rem -2rem 1rem -2rem; /* Ajustar para que ocupe el ancho del modal */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header-draggable h2 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #4c51bf;
+        }
+        .modal-close-button {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+        }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            gap: 0.75rem;
+        }
+        .bot-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #84cc16; /* green-500 */
+            border-radius: 50%; /* Forma de pera simplificada a círculo */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        .chat-box {
+            flex-grow: 1;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background-color: #f7fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .chat-message {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            max-width: 80%;
+        }
+        .chat-message.user {
+            background-color: #e0f2fe; /* blue-100 */
+            align-self: flex-end;
+        }
+        .chat-message.bot {
+            background-color: #e6fffa; /* teal-100 */
+            align-self: flex-start;
+        }
+        .chat-input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .chat-input-group input[type="text"] {
+            flex-grow: 1;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e0;
+            border-radius: 0.5rem;
+        }
+        .chat-input-group button {
+            padding: 0.75rem 1rem;
+            background-color: #4c51bf;
+            color: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+        }
+        .chat-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            justify-content: center;
+        }
+        .chat-options button {
+            background-color: #e2e8f0; /* gray-200 */
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .chat-options button:hover {
+            background-color: #cbd5e0; /* gray-300 */
+        }
+        .camera-input-button {
+            background-color: #4c51bf;
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .camera-input-button:hover {
+            background-color: #3b408e;
+        }
+
+        /* Estilos para la lista personalizada */
+        #customListContainer {
+            margin-top: 2rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            background-color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        #customList {
+            list-style: none;
+            padding: 0;
+        }
+        #customList li {
+            display: flex;
+            flex-direction: column; /* Cambiado a columna para mejor organización de precios */
+            align-items: flex-start; /* Alinea los elementos a la izquierda */
+            padding: 0.75rem 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        #customList li:last-child {
+            border-bottom: none;
+        }
+        #customList li .product-main-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%; /* Ocupa todo el ancho */
+            margin-bottom: 0.5rem;
+            flex-wrap: wrap;
+        }
+        #customList li .product-name-quantity {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+        }
+        #customList li .quantity-input {
+            width: 80px;
+            padding: 0.25rem 0.5rem;
+            border: 1px solid #cbd5e0;
+            border-radius: 0.25rem;
+            text-align: center;
+        }
+        #customList li .product-prices {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            font-size: 0.9rem;
+            color: #555;
+            width: 100%; /* Ocupa todo el ancho */
+            margin-top: 0.5rem;
+            padding-left: 1rem; /* Indentar precios */
+        }
+        #customList li .product-prices span {
+            display: block; /* Cada precio en su propia línea */
+        }
+        #customList li .product-prices .best-individual-price {
+            font-weight: bold;
+            color: #065f46; /* green-800 */
+        }
+        #customList li .remove-button {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        #customList li .remove-button:hover {
+            background-color: #dc2626; /* red-600 */
+        }
+
+        /* Estilos para el indicador de Wi-Fi */
+        .wifi-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 1rem;
+            justify-content: flex-end; /* Alinear a la derecha */
+        }
+        .wifi-icon {
+            width: 20px;
+            height: 20px;
+            /* SVG para el icono de Wi-Fi */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%234CAF50"><path d="M12 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-16C6.48 2 2 6.48 2 12c0 3.69 1.83 7.03 4.67 8.95l1.41-1.41C6.22 18.57 5 15.42 5 12c0-3.87 3.13-7 7-7s7 3.13 7 7c0 3.42-1.22 6.57-3.68 8.54l1.41 1.41C20.17 19.03 22 15.69 22 12c0-5.52-4.48-10-10-10zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .wifi-icon.disconnected {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%239E9E9E"><path d="M12 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-16C6.48 2 2 6.48 2 12c0 3.69 1.83 7.03 4.67 8.95l1.41-1.41C6.22 18.57 5 15.42 5 12c0-3.87 3.13-7 7-7s7 3.13 7 7c0 3.42-1.22 6.57-3.68 8.54l1.41 1.41C20.17 19.03 22 15.69 22 12c0-5.52-4.48-10-10-10zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>');
+            fill: #9E9E9E; /* Gris para desconectado */
+        }
+
+        /* Botón flotante del asistente */
+        #floatingAssistantButton {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            background-color: #4c51bf; /* indigo-700 */
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            z-index: 90;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+        #floatingAssistantButton:hover {
+            background-color: #3b408e;
+            transform: scale(1.05);
+        }
+
+        /* Estilos para la sección de direcciones */
+        #supermarketLocationsContainer {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        #locationsList li {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        #locationsList li:last-child {
+            margin-bottom: 0;
+        }
+        #locationsList li .location-name {
+            font-weight: bold;
+            color: #4c51bf;
+            font-size: 1.1rem;
+        }
+        #locationsList li .location-address {
+            color: #555;
+        }
+        #locationsList li .map-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: #2563eb; /* blue-700 */
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+        #locationsList li .map-link:hover {
+            color: #1d4ed8; /* blue-800 */
+            text-decoration: underline;
+        }
+        .map-icon {
+            /* SVG para el icono de mapa */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%232563eb"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>');
+            width: 18px;
+            height: 18px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .social-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: #4c51bf; /* indigo-700 */
+            text-decoration: none;
+            font-weight: 500;
+            margin-right: 10px;
+            transition: color 0.2s ease;
+        }
+        .social-link:hover {
+            color: #3b408e;
+            text-decoration: underline;
+        }
+        .social-icon {
+            width: 18px;
+            height: 18px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .website-icon {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%234c51bf"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-3.08 1.44-5.84 3.71-7.76L11 10.5V19.93zm6.9-2.54c-.26-.81-1-1.4-1.9-1.4h-3v-2h3c.34 0 .67-.09.97-.26l1.24-1.01c.42-.34.69-.87.69-1.46V8h-2V6h2V4h-2V2h2c1.1 0 2 .9 2 2v10c0 1.1-.9 2-2 2z"/></svg>');
+        }
+        .facebook-icon {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%234c51bf"><path d="M14 13.5h2V16h-2v4h-3v-4H9v-2h2v-1.5c0-1.4 1.12-2.5 2.5-2.5H16V8h-2.5c-2.2 0-3.5 1.68-3.5 3.5V13.5H8v2h2v4h3v-4h2z"/></svg>');
+        }
+        .instagram-icon {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%234c51bf"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4c0 3.2-2.6 5.8-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8C2 4.6 4.6 2 7.8 2zm-.2 2.2c-2.2 0-4 1.8-4 4v8.4c0 2.2 1.8 4 4 4h8.4c2.2 0 4-1.8 4-4V7.8c0-2.2-1.8-4-4-4H7.6zm9.6 1.4c0 .8-.6 1.4-1.4 1.4s-1.4-.6-1.4-1.4.6-1.4 1.4-1.4 1.4.6 1.4 1.4zM12 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3zm0 2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"/></svg>');
+        }
+
+        /* Estilos para la sección de recomendación de ahorro */
+        #savingRecommendation {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background-color: #e0f2fe; /* light blue background */
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #0c4a6e; /* dark blue text */
+            border: 1px solid #90cdf4; /* blue border */
+        }
+
+        /* Estilo para el icono de micrófono */
+        .mic-icon {
+            width: 24px;
+            height: 24px;
+            /* SVG de un micrófono */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.2-3c0 3.53-2.93 6.43-6.5 6.43S4.3 14.53 4.3 11H2.5c0 3.98 3.44 7.29 7.5 7.99V22h4v-2.01c4.06-.7 7.5-4 7.5-7.99h-1.8z"/></svg>');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        /* Estilo para el icono de cámara */
+        .camera-icon {
+            width: 24px;
+            height: 24px;
+            /* SVG de una cámara */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M12 12c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 7c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0-17C7.52 2 4 5.52 4 10c0 4.48 3.52 8 8 8s8-3.52 8-8c0-4.48-3.52-8-8-8zm0 14c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6zM20 5h-3.17L15 3H9L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zM20 19H4V7h4.05l1.9-2h4.1l1.9 2H20v12z"/></svg>');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        /* Estilos para el video de la cámara */
+        #cameraFeed, #cameraCanvas {
+            width: 100%;
+            max-width: 400px;
+            margin: 10px auto;
+            border-radius: 0.5rem;
+            display: none; /* Oculto por defecto */
+            background-color: black; /* Fondo negro para el video/canvas */
+        }
+
+        /* Estilos para animaciones de carga/descarga */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #4c51bf;
+        }
+        .spinner {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #4c51bf;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Ocultar el contenedor de la lista personalizada si está vacío */
+        #customListContainer.hidden-on-empty {
+            display: none;
+        }
+    
+/* Mejora táctil en botones */
+button, .action-button {
+    touch-action: manipulation;
+}
+
+</style>
+</head>
+<body class="bg-gray-100 p-4">
+<div class="container bg-white shadow-xl rounded-xl p-6">
+<div class="flex flex-col items-center mb-6">
+<h1 class="text-4xl font-extrabold text-center header-title">
+                Comparador de Precios de Supermercados
+            </h1>
+</div>
+<div class="input-group">
+<input class="flex-1" id="productSearch" placeholder="Buscar producto..." type="text"/>
+<select class="flex-1" id="supermarketFilter">
+<option value="">Todos los Supermercados</option>
+<option value="emporio">El Emporio</option>
+<option value="plaza">El Plaza</option>
+<option value="unicasa">Unicasa</option>
+<option value="forum">Forum</option>
+<option value="gama">Gama</option> <!-- Nuevo supermercado -->
+</select>
+<button class="action-button" id="applyFilter">Aplicar Filtro</button>
+<!-- Botón "Descargar Tabla (JPG)" eliminado -->
+<button class="action-button secondary" id="openLocationsButton">Ver Direcciones</button>
+<button class="action-button secondary" id="createNewListButton">Crear Nueva Lista</button>
+<div class="hidden" id="suggestionsBox"></div> <!-- Contenedor para las sugerencias -->
+</div>
+<p class="text-center text-gray-500 mb-4 hidden" id="searchMessage"></p>
+<!-- Sección de Lista Personalizada (visible por defecto) -->
+<div class="hidden-on-empty" id="customListContainer">
+<h2 class="text-2xl font-bold text-indigo-700 mb-4 text-center">Mi Lista Personalizada</h2>
+<ul class="mb-4" id="customList">
+<!-- Los productos de la lista personalizada se insertarán aquí -->
+</ul>
+<div class="flex justify-center gap-4 flex-wrap">
+<button class="action-button" id="downloadCustomListJpg">Descargar Mi Lista (JPG)</button>
+<button class="action-button secondary" id="clearCustomList">Limpiar Lista</button>
+<button class="action-button !bg-blue-500 hover:!bg-blue-600" id="analyzeListButton">Analizar Lista</button>
+</div>
+</div>
+<!-- Sección de Recomendación de Ahorro -->
+<div class="hidden" id="savingRecommendation">
+<!-- La recomendación se insertará aquí con JavaScript -->
+</div>
+<!-- Sección de Tabla Principal (oculta por defecto) -->
+<div class="overflow-x-auto rounded-xl shadow-md mb-8 hidden" id="mainTableSection">
+<table class="min-w-full bg-white rounded-xl" id="priceTable">
+<thead>
+<tr>
+<th class="rounded-tl-xl">Producto</th>
+<th>El Emporio</th>
+<th>El Plaza</th>
+<th>Unicasa</th>
+<th>Forum</th>
+<th>Gama</th> <!-- Nueva columna para Gama -->
+<th class="rounded-tr-xl">Mejor Precio</th>
+<th>Acción</th> <!-- Nueva columna para añadir a la lista -->
+</tr>
+</thead>
+<tbody>
+<!-- Los datos se insertarán aquí con JavaScript -->
+</tbody>
+</table>
+</div>
+<!-- Sección de Supermercados y Direcciones -->
+<div class="hidden mt-8 p-6 bg-white shadow-xl rounded-xl" id="supermarketLocationsContainer">
+<h2 class="text-2xl font-bold text-indigo-700 mb-4 text-center">Supermercados y Direcciones</h2>
+<ul class="list-none p-0 space-y-4" id="locationsList">
+<!-- Locations will be rendered here -->
+</ul>
+<div class="flex justify-center mt-4">
+<button class="action-button secondary" id="closeLocationsButton">Cerrar Direcciones</button>
+</div>
+</div>
+<div class="wifi-indicator">
+<span id="wifiStatusText">Conectado a Internet (solo para funciones de la app)</span>
+<div class="wifi-icon" id="wifiIcon"></div>
+</div>
+</div>
+<!-- Botón flotante del asistente -->
+<div id="floatingAssistantButton" title="Abrir asistente"><span>🤖</span></div>
+<!-- Modal de Ayuda (Asistente) -->
+<div class="modal-overlay hidden" id="helpModal">
+<div class="modal-content">
+<div class="modal-header-draggable">
+<h2 class="text-2xl font-bold text-indigo-700">Asistente Virtual</h2>
+<button class="modal-close-button" id="closeHelpModal">×</button>
+</div>
+<div class="chat-box" id="chatBox">
+<!-- Mensajes del chat se insertarán aquí -->
+</div>
+<!-- Elementos para la cámara -->
+<video autoplay="" id="cameraFeed" playsinline=""></video>
+<canvas id="cameraCanvas"></canvas>
+<button class="action-button !bg-green-500 hover:!bg-green-600 mt-4 hidden" id="takePhotoButton">Tomar Foto</button>
+<div class="chat-input-group">
+<input class="flex-1" id="chatInput" placeholder="Escribe tu pregunta aquí..." type="text"/>
+<button id="sendChat">Enviar</button>
+<button class="action-button !bg-purple-500 hover:!bg-purple-600 !w-12 !h-12 !p-0 !rounded-full" id="voiceInputButton">
+<div class="mic-icon"></div>
+</button>
+</div>
+<div class="chat-options">
+<button data-query="Cómo buscar">Cómo buscar</button>
+<button data-query="Cómo añadir a la lista">Cómo añadir a la lista</button>
+<button data-query="Descargar">Descargar</button>
+<button data-query="Limpiar lista">Limpiar lista</button>
+<button data-query="Supermercados y direcciones">Supermercados y direcciones</button>
+<button data-query="Precios y ahorro">Precios y ahorro</button>
+<button data-query="Escanear imagen">Escanear imagen</button>
+<!-- Botón para activar la cámara -->
+<button class="camera-input-button" id="cameraInputButton">
+<div class="camera-icon"></div>
+</button>
+</div>
+</div>
+</div>
+<!-- Overlay de Carga/Descarga -->
+<div class="loading-overlay hidden" id="loadingOverlay">
+<div class="spinner"></div>
+<p id="loadingMessage"></p>
+</div>
+<script>
+        // Datos de ejemplo (ficticios)
+        // Ampliada con más productos comunes en Venezuela y precios de Gama
+        const products = [
+            { id: 1, name: "Arroz", presentation: "(1kg)", description: "Arroz blanco de grano largo", category: "Viveres", unitType: "kg", emporio: 2.50, plaza: 2.65, unicasa: 2.40, forum: 2.70, gama: 2.55, keywords: ["arroz", "grano", "comida"] },
+            { id: 2, name: "Harina PAN", presentation: "(1kg)", description: "Harina de maíz precocida, ideal para arepas", category: "Viveres", unitType: "unit", emporio: 1.80, plaza: 1.75, unicasa: 1.90, forum: 1.85, gama: 1.78, keywords: ["harina", "maiz", "arepa"] },
+            { id: 3, name: "Aceite Comestible", presentation: "(1Lt) Girasol", description: "Aceite vegetal de girasol para cocinar", category: "Viveres", unitType: "Lt", emporio: 4.20, plaza: 4.10, unicasa: 4.30, forum: 4.05, gama: 4.15, keywords: ["aceite", "cocinar", "girasol"] },
+            { id: 4, name: "Leche en Polvo", presentation: "(900g) La Campiña", description: "Leche entera en polvo, ideal para toda la familia", category: "Lácteos", unitType: "unit", emporio: 8.90, plaza: 9.10, unicasa: 8.75, forum: 9.00, gama: 8.85, keywords: ["leche", "polvo", "entera"] },
+            { id: 5, name: "Pasta", presentation: "(500g) Ronco Espagueti", description: "Pasta de trigo durum, espagueti", category: "Viveres", unitType: "unit", emporio: 1.20, plaza: 1.25, unicasa: 1.15, forum: 1.30, gama: 1.22, keywords: ["pasta", "espagueti", "trigo"] },
+            { id: 6, name: "Café Molido", presentation: "(200g) Fama de América", description: "Café tostado y molido, sabor intenso", category: "Viveres", unitType: "unit", emporio: 3.50, plaza: 3.45, unicasa: 3.60, forum: 3.55, gama: 3.48, keywords: ["cafe", "molido", "tostado"] },
+            { id: 7, name: "Azúcar", presentation: "(1kg) Refinada", description: "Azúcar blanca refinada para endulzar", category: "Viveres", unitType: "kg", emporio: 1.95, plaza: 2.00, unicasa: 1.90, forum: 2.05, gama: 1.98, keywords: ["azucar", "blanca", "endulzar"] },
+            { id: 8, name: "Huevos", presentation: "(Docena) Grandes", description: "Docena de huevos de gallina, tamaño grande", category: "Viveres", unitType: "unit", emporio: 3.00, plaza: 3.10, unicasa: 2.95, forum: 3.05, gama: 3.02, keywords: ["huevos", "gallina", "docena"] },
+            { id: 9, name: "Pollo Entero", presentation: "(kg) Fresco", description: "Pollo entero fresco, ideal para asar o guisar", category: "Carnes", unitType: "kg", emporio: 5.80, plaza: 5.70, unicasa: 5.90, forum: 5.75, gama: 5.85, keywords: ["pollo", "entero", "fresco"] },
+            { id: 10, name: "Tomates", presentation: "(kg) Perita", description: "Tomates frescos tipo perita", category: "Verduras y Frutas", unitType: "kg", emporio: 1.50, plaza: 1.60, unicasa: 1.45, forum: 1.55, gama: 1.48, keywords: ["tomates", "perita", "verduras"] },
+            { id: 11, name: "Cebollas", presentation: "(kg) Blancas", description: "Cebollas blancas frescas", category: "Verduras y Frutas", unitType: "kg", emporio: 1.10, plaza: 1.15, unicasa: 1.05, forum: 1.20, gama: 1.12, keywords: ["cebollas", "blancas", "verduras"] },
+            { id: 12, name: "Pan de Molde", presentation: "(Grande) Bimbo", description: "Pan de molde blanco, tamaño grande", category: "Viveres", unitType: "unit", emporio: 2.70, plaza: 2.60, unicasa: 2.75, forum: 2.80, gama: 2.68, keywords: ["pan", "molde", "bimbo"] },
+            { id: 13, name: "Jugo de Naranja", presentation: "(1Lt) Yukery", description: "Jugo pasteurizado de naranja, 1 litro", category: "Bebidas", unitType: "Lt", emporio: 2.10, plaza: 2.05, unicasa: 2.15, forum: 2.20, gama: 2.12, keywords: ["jugo", "naranja", "yukery"] },
+            { id: 14, name: "Jabón de Baño", presentation: "(Unidad) Dove", description: "Jabón en barra para baño, suave para la piel", category: "Higiene", unitType: "unit", emporio: 0.90, plaza: 0.95, unicasa: 0.85, forum: 1.00, gama: 0.92, keywords: ["jabon", "baño", "dove"] },
+            { id: 15, name: "Detergente Líquido", presentation: "(1Lt) Ace", description: "Detergente líquido para ropa, 1 litro", category: "Limpieza", unitType: "Lt", emporio: 3.80, plaza: 3.75, unicasa: 3.90, forum: 3.85, gama: 3.78, keywords: ["detergente", "liquido", "ropa"] },
+            { id: 16, name: "Coca-Cola", presentation: "(2Lt) Original", description: "Refresco sabor cola, 2 litros", category: "Bebidas", unitType: "Lt", emporio: 2.00, plaza: 1.95, unicasa: 2.10, forum: 2.05, gama: 1.98, keywords: ["coca-cola", "refresco", "cola", "bebida"] },
+            { id: 17, name: "Papas Fritas", presentation: "(Grande) Ruffles Original", description: "Papas fritas onduladas, bolsa grande", category: "Snacks", unitType: "unit", emporio: 1.70, plaza: 1.65, unicasa: 1.80, forum: 1.75, gama: 1.72, keywords: ["papas", "fritas", "ruffles", "snack"] },
+            { id: 18, name: "Pringles", presentation: "(Original) 134g", description: "Papas fritas en tubo, sabor original", category: "Snacks", unitType: "unit", emporio: 3.20, plaza: 3.15, unicasa: 3.30, forum: 3.25, gama: 3.18, keywords: ["pringles", "papas", "snack"] },
+            { id: 19, name: "Leche Líquida", presentation: "(1Lt) Completa Pasteurizada", description: "Leche líquida entera, pasteurizada", category: "Lácteos", unitType: "Lt", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.60, gama: 1.48, keywords: ["leche", "liquida", "entera"] },
+            { id: 20, name: "Galletas María", presentation: "(Paquete) Puig", description: "Galletas tipo María, paquete de 200g", category: "Snacks", unitType: "unit", emporio: 0.80, plaza: 0.75, unicasa: 0.85, forum: 0.90, gama: 0.78, keywords: ["galletas", "maria", "snack"] },
+            { id: 21, name: "Doritos", presentation: "(Grande) Nacho", description: "Snack de maíz sabor queso nacho, bolsa grande", category: "Snacks", unitType: "unit", emporio: 2.10, plaza: 2.00, unicasa: 2.20, forum: 2.15, gama: 2.08, keywords: ["doritos", "nacho", "snack", "maiz"] },
+            { id: 22, name: "Coca-Cola", presentation: "(1.5Lt) Original", description: "Refresco sabor cola, 1.5 litros", category: "Bebidas", unitType: "Lt", emporio: 1.80, plaza: 1.75, unicasa: 1.90, forum: 1.85, gama: 1.78, keywords: ["coca-cola", "refresco", "cola", "bebida"] },
+            { id: 23, name: "Coca-Cola", presentation: "(1Lt) Original", description: "Refresco sabor cola, 1 litro", category: "Bebidas", unitType: "Lt", emporio: 1.50, plaza: 1.45, unicasa: 1.60, forum: 1.55, gama: 1.48, keywords: ["coca-cola", "refresco", "cola", "bebida"] },
+            { id: 24, name: "Papas Rizadas", presentation: "(Grande) Cheetos", description: "Snack de maíz rizadas sabor queso, bolsa grande", category: "Snacks", unitType: "unit", emporio: 1.60, plaza: 1.70, unicasa: 1.55, forum: 1.65, gama: 1.58, keywords: ["papas", "rizadas", "cheetos", "snack"] },
+            { id: 25, name: "Pepsi", presentation: "(2Lt) Original", description: "Refresco sabor cola, 2 litros", category: "Bebidas", unitType: "Lt", emporio: 1.90, plaza: 1.85, unicasa: 2.00, forum: 1.95, gama: 1.88, keywords: ["pepsi", "refresco", "cola", "bebida"] },
+            { id: 26, name: "Jugo de Manzana", presentation: "(1Lt) Del Valle", description: "Jugo pasteurizado de manzana, 1 litro", category: "Bebidas", unitType: "Lt", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 2.05, gama: 1.98, keywords: ["jugo", "manzana", "del valle"] },
+            { id: 27, name: "Leche Entera", presentation: "(1Lt) La Campiña", description: "Leche líquida entera, pasteurizada, La Campiña", category: "Lácteos", unitType: "Lt", emporio: 1.60, plaza: 1.55, unicasa: 1.65, forum: 1.70, gama: 1.58, keywords: ["leche", "liquida", "entera", "la campiña"] },
+            { id: 28, name: "Leche Descremada", presentation: "(1Lt) Parmalat", description: "Leche líquida descremada, Parmalat", category: "Lácteos", unitType: "Lt", emporio: 1.70, plaza: 1.68, unicasa: 1.75, forum: 1.72, gama: 1.70, keywords: ["leche", "descremada", "parmalat"] },
+            { id: 29, name: "Jabon de Lavar", presentation: "(500g) Las Llaves", description: "Jabón en polvo para lavar ropa, Las Llaves", category: "Limpieza", unitType: "unit", emporio: 1.20, plaza: 1.15, unicasa: 1.25, forum: 1.30, gama: 1.18, keywords: ["jabon", "lavar", "ropa"] },
+            { id: 30, name: "Cloro", presentation: "(1Lt) Neptuno", description: "Cloro líquido desinfectante, 1 litro", category: "Limpieza", unitType: "Lt", emporio: 0.90, plaza: 0.85, unicasa: 0.95, forum: 0.88, gama: 0.90, keywords: ["cloro", "limpieza", "desinfectante"] },
+            { id: 31, name: "Papel Higienico", presentation: "(4 rollos) Suave", description: "Papel higiénico doble hoja, paquete de 4 rollos", category: "Higiene", unitType: "unit", emporio: 2.80, plaza: 2.75, unicasa: 2.90, forum: 2.85, gama: 2.78, keywords: ["papel", "higienico", "suave"] },
+            { id: 32, name: "Queso Blanco", presentation: "(kg) Llanero", description: "Queso blanco fresco tipo llanero", category: "Lácteos", unitType: "kg", emporio: 7.50, plaza: 7.30, unicasa: 7.60, forum: 7.40, gama: 7.45, keywords: ["queso", "blanco", "llanero"] },
+            { id: 33, name: "Carne Molida", presentation: "(kg) Res", description: "Carne de res molida, ideal para guisos", category: "Carnes", unitType: "kg", emporio: 6.90, plaza: 6.70, unicasa: 7.00, forum: 6.80, gama: 6.85, keywords: ["carne", "molida", "res"] },
+            { id: 34, name: "Fresas", presentation: "(500g) Frescas", description: "Fresas frescas, bandeja de 500g", category: "Verduras y Frutas", unitType: "kg", emporio: 2.20, plaza: 2.10, unicasa: 2.30, forum: 2.15, gama: 2.22, keywords: ["fresas", "frutas", "frescas"] },
+            { id: 35, name: "Zanahorias", presentation: "(kg) Frescas", description: "Zanahorias frescas, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 0.80, plaza: 0.75, unicasa: 0.85, forum: 0.78, gama: 0.82, keywords: ["zanahorias", "verduras", "frescas"] },
+            { id: 36, name: "Manzanas", presentation: "(kg) Rojas", description: "Manzanas rojas frescas, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 2.50, plaza: 2.40, unicasa: 2.55, forum: 2.45, gama: 2.48, keywords: ["manzanas", "frutas", "rojas"] },
+            { id: 37, name: "Pescado", presentation: "(kg) Tilapia Fresca", description: "Pescado Tilapia fresco, por kilogramo", category: "Carnes", unitType: "kg", emporio: 8.00, plaza: 7.80, unicasa: 8.20, forum: 7.90, gama: 8.05, keywords: ["pescado", "tilapia", "fresco"] },
+            { id: 38, name: "Yogurt", presentation: "(1Lt) Fresa Svelty", description: "Yogurt líquido sabor fresa, 1 litro", category: "Lácteos", unitType: "Lt", emporio: 2.90, plaza: 2.85, unicasa: 3.00, forum: 2.95, gama: 2.88, keywords: ["yogurt", "fresa", "svelty"] },
+            { id: 39, name: "Cereal", presentation: "(500g) Zucaritas Kellogg's", description: "Cereal de hojuelas de maíz azucaradas, 500g", category: "Viveres", unitType: "unit", emporio: 3.10, plaza: 3.00, unicasa: 3.20, forum: 3.15, gama: 3.08, keywords: ["cereal", "zucaritas", "kelloggs"] },
+            { id: 40, name: "Crema Dental", presentation: "(100ml) Colgate Triple Acción", description: "Crema dental para protección completa, 100ml", category: "Higiene", unitType: "unit", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.48, gama: 1.52, keywords: ["crema dental", "colgate", "dientes"] },
+            { id: 41, name: "Limpiador Multiusos", presentation: "(1Lt) Fabuloso Lavanda", description: "Limpiador líquido multiusos, aroma lavanda, 1 litro", category: "Limpieza", unitType: "Lt", emporio: 2.30, plaza: 2.25, unicasa: 2.35, forum: 2.28, gama: 2.32, keywords: ["limpiador", "multiusos", "fabuloso"] },
+            { id: 42, name: "Pan Integral", presentation: "(400g) Artesanal", description: "Pan integral de trigo, 400g", category: "Viveres", unitType: "unit", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 3.05, gama: 2.98, keywords: ["pan", "integral", "artesanal"] },
+            { id: 43, name: "Jugo de Durazno", presentation: "(1Lt) Yukery", description: "Jugo pasteurizado de durazno, 1 litro", category: "Bebidas", unitType: "Lt", emporio: 2.20, plaza: 2.15, unicasa: 2.25, forum: 2.30, gama: 2.22, keywords: ["jugo", "durazno", "yukery"] },
+            { id: 44, name: "Champú", presentation: "(400ml) Head & Shoulders Anticaspa", description: "Champú anticaspa, 400ml", category: "Higiene", unitType: "unit", emporio: 4.50, plaza: 4.40, unicasa: 4.60, forum: 4.55, gama: 4.48, keywords: ["champu", "anticaspa", "head & shoulders"] },
+            { id: 45, name: "Suavizante de Ropa", presentation: "(1Lt) Downy Concentrado", description: "Suavizante de tela concentrado, 1 litro", category: "Limpieza", unitType: "Lt", emporio: 3.00, plaza: 2.95, unicasa: 3.10, forum: 3.05, gama: 2.98, keywords: ["suavizante", "ropa", "downy"] },
+            { id: 46, name: "Queso Amarillo", presentation: "(kg) Paisa", description: "Queso amarillo tipo Paisa, por kilogramo", category: "Lácteos", unitType: "kg", emporio: 9.00, plaza: 8.80, unicasa: 9.20, forum: 8.90, gama: 9.05, keywords: ["queso", "amarillo", "paisa"] },
+            { id: 47, name: "Cebolla Morada", presentation: "(kg) Fresca", description: "Cebollas moradas frescas", category: "Verduras y Frutas", unitType: "kg", emporio: 1.30, plaza: 1.25, unicasa: 1.35, forum: 1.28, gama: 1.32, keywords: ["cebolla", "morada", "verduras"] },
+            { id: 48, name: "Pimentón", presentation: "(kg) Verde", description: "Pimentón verde fresco, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 2.80, plaza: 2.70, unicasa: 2.90, forum: 2.75, gama: 2.82, keywords: ["pimenton", "verde", "verduras"] },
+            { id: 49, name: "Carne de Res", presentation: "(kg) Bistec de Solomo", description: "Corte de carne de res, bistec de solomo", category: "Carnes", unitType: "kg", emporio: 10.50, plaza: 10.20, unicasa: 10.80, forum: 10.30, gama: 10.40, keywords: ["carne", "res", "bistec", "solomo"] },
+            { id: 50, name: "Papas", presentation: "(kg) Blancas", description: "Papas blancas frescas, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 1.00, plaza: 0.95, unicasa: 1.05, forum: 0.98, gama: 1.02, keywords: ["papas", "blancas", "verduras"] },
+            { id: 51, name: "Doritos", presentation: "Flamin' Hot (150g)", description: "Snack de maíz picante, sabor Flamin' Hot, bolsa de 150g", category: "Snacks", unitType: "unit", emporio: 2.30, plaza: 2.25, unicasa: 2.40, forum: 2.35, gama: 2.32, keywords: ["doritos", "flamin hot", "picante", "snack"] },
+            { id: 52, name: "Glup", presentation: "(2Lt) Uva", description: "Refresco sabor uva, 2 litros", category: "Bebidas", unitType: "Lt", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.48, gama: 1.52, keywords: ["glup", "refresco", "uva", "bebida"] },
+            { id: 53, name: "Pepsi Zero", presentation: "(2Lt)", description: "Refresco sabor cola, sin azúcar, 2 litros", category: "Bebidas", unitType: "Lt", emporio: 1.95, plaza: 1.90, unicasa: 2.05, forum: 2.00, gama: 1.98, keywords: ["pepsi", "zero", "refresco", "sin azucar", "bebida"] },
+            { id: 54, name: "Leche Semidescremada", presentation: "(1Lt) Lácteos Los Andes", description: "Leche líquida semidescremada, Lácteos Los Andes", category: "Lácteos", unitType: "Lt", emporio: 1.58, plaza: 1.52, unicasa: 1.62, forum: 1.57, gama: 1.59, keywords: ["leche", "semidescremada", "lacteos los andes"] },
+            { id: 55, name: "Queso Mozzarella", presentation: "(kg)", description: "Queso mozzarella fresco, por kilogramo", category: "Lácteos", unitType: "kg", emporio: 8.50, plaza: 8.30, unicasa: 8.70, forum: 8.40, gama: 8.55, keywords: ["queso", "mozzarella"] },
+            { id: 56, name: "Carne de Cerdo", presentation: "(kg) Pernil", description: "Corte de carne de cerdo, pernil", category: "Carnes", unitType: "kg", emporio: 9.50, plaza: 9.20, unicasa: 9.70, forum: 9.30, gama: 9.45, keywords: ["carne", "cerdo", "pernil"] },
+            { id: 57, name: "Aguacate", presentation: "(kg)", description: "Aguacates frescos, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 1.95, gama: 2.02, keywords: ["aguacate", "frutas", "verduras"] },
+            { id: 58, name: "Cebolla Roja", presentation: "(kg) Fresca", description: "Cebollas rojas frescas", category: "Verduras y Frutas", unitType: "kg", emporio: 1.20, plaza: 1.18, unicasa: 1.25, forum: 1.22, gama: 1.21, keywords: ["cebolla", "roja", "verduras"] },
+            { id: 59, name: "Pimentón Rojo", presentation: "(kg) Fresco", description: "Pimentón rojo fresco, por kilogramo", category: "Verduras y Frutas", unitType: "kg", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 2.95, gama: 3.02, keywords: ["pimenton", "rojo", "verduras"] },
+            // Nuevos productos venezolanos comunes
+            { id: 60, name: "Plátanos", presentation: "(kg)", description: "Plátanos maduros para freír o cocinar", category: "Verduras y Frutas", unitType: "kg", emporio: 1.10, plaza: 1.05, unicasa: 1.15, forum: 1.08, gama: 1.12, keywords: ["platano", "fruta", "verdura"] },
+            { id: 61, name: "Yuca", presentation: "(kg)", description: "Yuca fresca, ideal para hervir o freír", category: "Verduras y Frutas", unitType: "kg", emporio: 0.90, plaza: 0.88, unicasa: 0.92, forum: 0.89, gama: 0.91, keywords: ["yuca", "verdura", "tuberculo"] },
+            { id: 62, name: "Ñame", presentation: "(kg)", description: "Ñame fresco, tubérculo para sopas o puré", category: "Verduras y Frutas", unitType: "kg", emporio: 1.30, plaza: 1.25, unicasa: 1.35, forum: 1.28, gama: 1.31, keywords: ["name", "verdura", "tuberculo"] },
+            { id: 63, name: "Ocumo", presentation: "(kg)", description: "Ocumo fresco, tubérculo similar a la yuca", category: "Verduras y Frutas", unitType: "kg", emporio: 1.00, plaza: 0.98, unicasa: 1.02, forum: 0.99, gama: 1.01, keywords: ["ocumo", "verdura", "tuberculo"] },
+            { id: 64, name: "Auyama", presentation: "(kg)", description: "Calabaza o auyama fresca, para cremas o guisos", category: "Verduras y Frutas", unitType: "kg", emporio: 0.70, plaza: 0.68, unicasa: 0.72, forum: 0.69, gama: 0.71, keywords: ["auyama", "calabaza", "verdura"] },
+            { id: 65, name: "Sardinas en Lata", presentation: "(120g) Picante", description: "Sardinas en salsa picante, lata de 120g", category: "Enlatados", unitType: "unit", emporio: 0.85, plaza: 0.80, unicasa: 0.90, forum: 0.87, gama: 0.88, keywords: ["sardinas", "lata", "picante"] },
+            { id: 66, name: "Atún en Lata", presentation: "(140g) en Aceite", description: "Atún enlatado en aceite, lata de 140g", category: "Enlatados", unitType: "unit", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.48, gama: 1.52, keywords: ["atun", "lata", "aceite"] },
+            { id: 67, name: "Mortadela", presentation: "(kg) Tapara", description: "Mortadela tipo Tapara, por kilogramo", category: "Charcutería", unitType: "kg", emporio: 4.50, plaza: 4.30, unicasa: 4.60, forum: 4.40, gama: 4.45, keywords: ["mortadela", "tapara", "embutido"] },
+            { id: 68, name: "Jamón de Espalda", presentation: "(kg) Plumrose", description: "Jamón de espalda ahumado, por kilogramo", category: "Charcutería", unitType: "kg", emporio: 7.00, plaza: 6.80, unicasa: 7.10, forum: 6.90, gama: 6.95, keywords: ["jamon", "espalda", "plumrose", "embutido"] },
+            { id: 69, name: "Queso Guayanés", presentation: "(kg) Artesanal", description: "Queso fresco tipo Guayanés, artesanal", category: "Lácteos", unitType: "kg", emporio: 8.00, plaza: 7.80, unicasa: 8.20, forum: 7.90, gama: 8.05, keywords: ["queso", "guayanes", "artesanal"] },
+            { id: 70, name: "Caraotas Negras", presentation: "(500g)", description: "Frijoles negros secos, para preparar caraotas", category: "Viveres", unitType: "kg", emporio: 1.60, plaza: 1.55, unicasa: 1.65, forum: 1.58, gama: 1.62, keywords: ["caraotas", "frijoles", "negras", "granos"] },
+            { id: 71, name: "Lentejas", presentation: "(500g)", description: "Lentejas secas, para sopas o guisos", category: "Viveres", unitType: "kg", emporio: 1.40, plaza: 1.35, unicasa: 1.45, forum: 1.38, gama: 1.42, keywords: ["lentejas", "granos"] },
+            { id: 72, name: "Garbanzos", presentation: "(500g)", description: "Garbanzos secos, para hummus o guisos", category: "Viveres", unitType: "kg", emporio: 1.70, plaza: 1.65, unicasa: 1.75, forum: 1.68, gama: 1.72, keywords: ["garbanzos", "granos"] },
+            { id: 73, name: "Maíz en Grano", presentation: "(300g) en Lata", description: "Maíz dulce en grano, enlatado", category: "Enlatados", unitType: "unit", emporio: 0.95, plaza: 0.90, unicasa: 1.00, forum: 0.97, gama: 0.98, keywords: ["maiz", "grano", "lata", "dulce"] },
+            { id: 74, name: "Guasacaca", presentation: "(250g) Lista", description: "Salsa de aguacate lista para usar", category: "Salsas", unitType: "unit", emporio: 2.80, plaza: 2.70, unicasa: 2.90, forum: 2.75, gama: 2.82, keywords: ["guasacaca", "salsa", "aguacate"] },
+            { id: 75, name: "Mayonesa", presentation: "(400g) Kraft", description: "Mayonesa tradicional, frasco de 400g", category: "Salsas", unitType: "unit", emporio: 3.20, plaza: 3.10, unicasa: 3.30, forum: 3.15, gama: 3.22, keywords: ["mayonesa", "kraft", "salsa"] },
+            { id: 76, name: "Salsa de Tomate", presentation: "(397g) Heinz", description: "Salsa de tomate Ketchup, botella de 397g", category: "Salsas", unitType: "unit", emporio: 2.00, plaza: 1.95, unicasa: 2.05, forum: 1.98, gama: 2.02, keywords: ["salsa", "tomate", "ketchup", "heinz"] },
+            { id: 77, name: "Mostaza", presentation: "(200g) French's", description: "Mostaza preparada, frasco de 200g", category: "Salsas", unitType: "unit", emporio: 1.80, plaza: 1.75, unicasa: 1.85, forum: 1.78, gama: 1.82, keywords: ["mostaza", "frenchs", "salsa"] },
+            { id: 78, name: "Pan Francés", presentation: "(Unidad)", description: "Pan tipo baguette, fresco del día", category: "Panadería", unitType: "unit", emporio: 0.50, plaza: 0.55, unicasa: 0.48, forum: 0.52, gama: 0.51, keywords: ["pan", "frances", "baguette"] },
+            { id: 79, name: "Arepas Listas", presentation: "(5 unidades)", description: "Arepas de maíz precocidas, listas para calentar", category: "Panadería", unitType: "unit", emporio: 2.50, plaza: 2.40, unicasa: 2.60, forum: 2.45, gama: 2.52, keywords: ["arepas", "listas", "maiz"] },
+            { id: 80, name: "Mantequilla", presentation: "(250g) Mavesa", description: "Margarina para untar, envase de 250g", category: "Lácteos", unitType: "unit", emporio: 2.90, plaza: 2.85, unicasa: 2.95, forum: 2.88, gama: 2.92, keywords: ["mantequilla", "margarina", "mavesa"] },
+            { id: 81, name: "Queso Crema", presentation: "(200g) Philadelphia", description: "Queso crema para untar o cocinar", category: "Lácteos", unitType: "unit", emporio: 3.50, plaza: 3.40, unicasa: 3.60, forum: 3.45, gama: 3.52, keywords: ["queso crema", "philadelphia"] },
+            { id: 82, name: "Yogurt Bebible", presentation: "(1Lt) Vainilla", description: "Yogurt líquido sabor vainilla", category: "Lácteos", unitType: "Lt", emporio: 2.80, plaza: 2.75, unicasa: 2.85, forum: 2.78, gama: 2.82, keywords: ["yogurt", "bebible", "vainilla"] },
+            { id: 83, name: "Chocolate en Polvo", presentation: "(200g) Savoy", description: "Cacao en polvo para bebidas o postres", category: "Viveres", unitType: "unit", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 3.05, gama: 3.02, keywords: ["chocolate", "polvo", "savoy", "cacao"] },
+            { id: 84, name: "Cereal de Avena", presentation: "(400g) Quaker", description: "Hojuelas de avena, para desayuno saludable", category: "Viveres", unitType: "unit", emporio: 2.50, plaza: 2.45, unicasa: 2.55, forum: 2.48, gama: 2.52, keywords: ["cereal", "avena", "quaker"] },
+            { id: 85, name: "Galletas Soda", presentation: "(Paquete) Puig", description: "Galletas saladas tipo soda, paquete de 250g", category: "Snacks", unitType: "unit", emporio: 0.70, plaza: 0.68, unicasa: 0.72, forum: 0.69, gama: 0.71, keywords: ["galletas", "soda", "saladas"] },
+            { id: 86, name: "Refresco", presentation: "(2.5Lt) Chinotto", description: "Refresco sabor Chinotto, 2.5 litros", category: "Bebidas", unitType: "Lt", emporio: 2.20, plaza: 2.15, unicasa: 2.25, forum: 2.18, gama: 2.22, keywords: ["refresco", "chinotto", "bebida"] },
+            { id: 87, name: "Refresco", presentation: "(2.5Lt) Frescolita", description: "Refresco sabor colita, 2.5 litros", category: "Bebidas", unitType: "Lt", emporio: 2.10, plaza: 2.05, unicasa: 2.15, forum: 2.08, gama: 2.12, keywords: ["refresco", "frescolita", "bebida"] },
+            { id: 88, name: "Agua Mineral", presentation: "(1.5Lt) Minalba", description: "Agua mineral natural, botella de 1.5 litros", category: "Bebidas", unitType: "Lt", emporio: 0.80, plaza: 0.75, unicasa: 0.82, forum: 0.78, gama: 0.81, keywords: ["agua", "mineral", "minalba"] },
+            { id: 89, name: "Cerveza", presentation: "(330ml) Polar Pilsen", description: "Cerveza tipo Pilsen, botella de 330ml", category: "Bebidas", unitType: "unit", emporio: 1.20, plaza: 1.15, unicasa: 1.25, forum: 1.18, gama: 1.22, keywords: ["cerveza", "polar", "pilsen"] },
+            { id: 90, name: "Vino Tinto", presentation: "(750ml) Santa Elena", description: "Vino tinto de mesa, botella de 750ml", category: "Bebidas", unitType: "unit", emporio: 5.00, plaza: 4.80, unicasa: 5.20, forum: 4.90, gama: 5.05, keywords: ["vino", "tinto", "santa elena"] },
+            { id: 91, name: "Ron", presentation: "(750ml) Cacique", description: "Ron añejo, botella de 750ml", category: "Bebidas", unitType: "unit", emporio: 10.00, plaza: 9.80, unicasa: 10.20, forum: 9.90, gama: 10.05, keywords: ["ron", "cacique", "anejo"] },
+            { id: 92, name: "Whisky", presentation: "(750ml) Old Parr", description: "Whisky escocés, botella de 750ml", category: "Bebidas", unitType: "unit", emporio: 25.00, plaza: 24.50, unicasa: 25.50, forum: 24.80, gama: 25.00, keywords: ["whisky", "old parr", "escoces"] },
+            { id: 93, name: "Pañales", presentation: "(Paquete) Pampers Talla M", description: "Pañales desechables, paquete de 50 unidades, talla M", category: "Bebé y Niños", unitType: "unit", emporio: 15.00, plaza: 14.80, unicasa: 15.20, forum: 14.90, gama: 15.05, keywords: ["pañales", "pampers", "bebe", "talla m"] },
+            { id: 94, name: "Toallitas Húmedas", presentation: "(Paquete) Huggies", description: "Toallitas húmedas para bebé, paquete de 80 unidades", category: "Bebé y Niños", unitType: "unit", emporio: 3.50, plaza: 3.40, unicasa: 3.60, forum: 3.45, gama: 3.52, keywords: ["toallitas", "humedas", "huggies", "bebe"] },
+            { id: 95, name: "Shampoo para Bebé", presentation: "(200ml) Johnson's Baby", description: "Shampoo suave para bebé, sin lágrimas", category: "Bebé y Niños", unitType: "unit", emporio: 4.00, plaza: 3.90, unicasa: 4.10, forum: 3.95, gama: 4.02, keywords: ["shampoo", "bebe", "johnson's"] },
+            { id: 96, name: "Crema Corporal", presentation: "(400ml) Nivea", description: "Crema hidratante corporal para piel seca", category: "Cuidado Personal", unitType: "unit", emporio: 5.00, plaza: 4.90, unicasa: 5.10, forum: 4.95, gama: 5.02, keywords: ["crema", "corporal", "nivea", "hidratante"] },
+            { id: 97, name: "Desodorante", presentation: "(Roll-on) Rexona", description: "Desodorante antitranspirante roll-on", category: "Cuidado Personal", unitType: "unit", emporio: 2.50, plaza: 2.45, unicasa: 2.55, forum: 2.48, gama: 2.52, keywords: ["desodorante", "rexona", "antitranspirante"] },
+            { id: 98, name: "Jabón Líquido para Manos", presentation: "(250ml) Palmolive", description: "Jabón líquido antibacterial para manos", category: "Higiene", unitType: "unit", emporio: 1.80, plaza: 1.75, unicasa: 1.85, forum: 1.78, gama: 1.82, keywords: ["jabon", "liquido", "manos", "palmolive"] },
+            { id: 99, name: "Papel de Cocina", presentation: "(2 rollos) Scott", description: "Papel absorbente de cocina, 2 rollos", category: "Limpieza", unitType: "unit", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 1.95, gama: 2.02, keywords: ["papel", "cocina", "scott", "absorbente"] },
+            { id: 100, name: "Bolsas de Basura", presentation: "(20 unidades) Grandes", description: "Bolsas de basura resistentes, paquete de 20 unidades", category: "Limpieza", unitType: "unit", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.48, gama: 1.52, keywords: ["bolsas", "basura", "grandes"] },
+            { id: 101, name: "Bombillos LED", presentation: "(Unidad) 9W", description: "Bombillo LED de bajo consumo, 9 Watts", category: "Hogar", unitType: "unit", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 2.95, gama: 3.02, keywords: ["bombillo", "led", "iluminacion"] },
+            { id: 102, name: "Pilas AA", presentation: "(Paquete 4) Duracell", description: "Pilas alcalinas AA, paquete de 4", category: "Hogar", unitType: "unit", emporio: 4.00, plaza: 3.90, unicasa: 4.10, forum: 3.95, gama: 4.02, keywords: ["pilas", "aa", "duracell", "baterias"] },
+            { id: 103, name: "Cargador Universal", presentation: "(Unidad) USB", description: "Cargador de pared universal con puerto USB", category: "Electrónica", unitType: "unit", emporio: 8.00, plaza: 7.80, unicasa: 8.20, forum: 7.90, gama: 8.02, keywords: ["cargador", "usb", "celular"] },
+            { id: 104, name: "Audífonos", presentation: "(Unidad) In-ear", description: "Audífonos con cable, tipo in-ear", category: "Electrónica", unitType: "unit", emporio: 6.00, plaza: 5.80, unicasa: 6.20, forum: 5.90, gama: 6.02, keywords: ["audifonos", "auriculares", "musica"] },
+            { id: 105, name: "Cable HDMI", presentation: "(1.8m)", description: "Cable HDMI de 1.8 metros para video y audio", category: "Electrónica", unitType: "unit", emporio: 7.00, plaza: 6.80, unicasa: 7.20, forum: 6.90, gama: 7.02, keywords: ["cable", "hdmi", "video"] },
+            { id: 106, name: "Libreta", presentation: "(Unidad) Cuadriculada", description: "Libreta de 100 hojas cuadriculadas", category: "Papelería", unitType: "unit", emporio: 1.50, plaza: 1.40, unicasa: 1.60, forum: 1.45, gama: 1.52, keywords: ["libreta", "cuaderno", "papeleria"] },
+            { id: 107, name: "Bolígrafos", presentation: "(Paquete 5) Azul", description: "Bolígrafos de tinta azul, paquete de 5", category: "Papelería", unitType: "unit", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 1.95, gama: 2.02, keywords: ["boligrafos", "lapiceros", "escritura"] },
+            { id: 108, name: "Pegamento", presentation: "(50ml) Líquido", description: "Pegamento líquido escolar, botella de 50ml", category: "Papelería", unitType: "unit", emporio: 1.00, plaza: 0.95, unicasa: 1.05, forum: 0.98, gama: 1.02, keywords: ["pegamento", "cola", "escolar"] },
+            { id: 109, name: "Juguete", presentation: "(Unidad) Carrito", description: "Carrito de juguete de plástico para niños", category: "Juguetes", unitType: "unit", emporio: 5.00, plaza: 4.80, unicasa: 5.20, forum: 4.90, gama: 5.02, keywords: ["juguete", "carrito", "niños"] },
+            { id: 110, name: "Pelota", presentation: "(Unidad) Fútbol", description: "Pelota de fútbol de tamaño reglamentario", category: "Deportes", unitType: "unit", emporio: 12.00, plaza: 11.50, unicasa: 12.50, forum: 11.80, gama: 12.02, keywords: ["pelota", "futbol", "deporte"] },
+            { id: 111, name: "Bloques de Construcción", presentation: "(Set) 50 piezas", description: "Set de bloques de construcción de plástico, 50 piezas", category: "Juguetes", unitType: "unit", emporio: 8.00, plaza: 7.70, unicasa: 8.30, forum: 7.90, gama: 8.02, keywords: ["bloques", "construccion", "juguete"] },
+            { id: 112, name: "Crayones", presentation: "(Caja 12) Colores", description: "Caja de 12 crayones de colores variados", category: "Papelería", unitType: "unit", emporio: 1.80, plaza: 1.70, unicasa: 1.90, forum: 1.75, gama: 1.82, keywords: ["crayones", "colores", "dibujo"] },
+            { id: 113, name: "Pintura Acrílica", presentation: "(Tubo 60ml) Rojo", description: "Pintura acrílica color rojo, tubo de 60ml", category: "Arte y Manualidades", unitType: "unit", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 2.95, gama: 3.02, keywords: ["pintura", "acrilica", "arte"] },
+            { id: 114, name: "Pinceles", presentation: "(Set 3)", description: "Set de 3 pinceles de diferentes tamaños", category: "Arte y Manualidades", unitType: "unit", emporio: 4.00, plaza: 3.80, unicasa: 4.20, forum: 3.90, gama: 4.02, keywords: ["pinceles", "arte", "pintura"] },
+            { id: 115, name: "Tijeras", presentation: "(Unidad) Escolar", description: "Tijeras de punta roma para uso escolar", category: "Papelería", unitType: "unit", emporio: 1.20, plaza: 1.15, unicasa: 1.25, forum: 1.18, gama: 1.22, keywords: ["tijeras", "escolar", "corte"] },
+            { id: 116, name: "Regla", presentation: "(30cm) Plástico", description: "Regla de plástico transparente de 30cm", category: "Papelería", unitType: "unit", emporio: 0.80, plaza: 0.75, unicasa: 0.85, forum: 0.78, gama: 0.82, keywords: ["regla", "medir", "escolar"] },
+            { id: 117, name: "Calculadora", presentation: "(Unidad) Básica", description: "Calculadora básica de bolsillo", category: "Electrónica", unitType: "unit", emporio: 7.00, plaza: 6.80, unicasa: 7.20, forum: 6.90, gama: 7.02, keywords: ["calculadora", "matematicas"] },
+            { id: 118, name: "Audífonos Inalámbricos", presentation: "(Unidad) Bluetooth", description: "Audífonos Bluetooth inalámbricos", category: "Electrónica", unitType: "unit", emporio: 15.00, plaza: 14.50, unicasa: 15.50, forum: 14.80, gama: 15.02, keywords: ["audifonos", "inalambricos", "bluetooth"] },
+            { id: 119, name: "Mouse Inalámbrico", presentation: "(Unidad) USB", description: "Mouse inalámbrico para computadora, con receptor USB", category: "Electrónica", unitType: "unit", emporio: 10.00, plaza: 9.80, unicasa: 10.20, forum: 9.90, gama: 10.02, keywords: ["mouse", "inalambrico", "computadora"] },
+            { id: 120, name: "Teclado USB", presentation: "(Unidad) Estándar", description: "Teclado alámbrico estándar con conexión USB", category: "Electrónica", unitType: "unit", emporio: 18.00, plaza: 17.50, unicasa: 18.50, forum: 17.80, gama: 18.02, keywords: ["teclado", "usb", "computadora"] },
+            { id: 121, name: "Monitor", presentation: "(24 pulgadas) Full HD", description: "Monitor de 24 pulgadas, resolución Full HD", category: "Electrónica", unitType: "unit", emporio: 120.00, plaza: 115.00, unicasa: 125.00, forum: 118.00, gama: 120.02, keywords: ["monitor", "pantalla", "full hd"] },
+            { id: 122, name: "Impresora Multifuncional", presentation: "(Unidad) Tinta", description: "Impresora de inyección de tinta, multifuncional", category: "Electrónica", unitType: "unit", emporio: 80.00, plaza: 78.00, unicasa: 82.00, forum: 79.00, gama: 80.02, keywords: ["impresora", "multifuncional", "tinta"] },
+            { id: 123, name: "Resma de Papel", presentation: "(500 hojas) Carta", description: "Resma de papel blanco tamaño carta, 500 hojas", category: "Papelería", unitType: "unit", emporio: 4.50, plaza: 4.30, unicasa: 4.70, forum: 4.40, gama: 4.52, keywords: ["resma", "papel", "carta"] },
+            { id: 124, name: "Carpeta", presentation: "(Unidad) Manila", description: "Carpeta de cartulina tamaño oficio, color manila", category: "Papelería", unitType: "unit", emporio: 0.70, plaza: 0.65, unicasa: 0.75, forum: 0.68, gama: 0.71, keywords: ["carpeta", "manila", "oficio"] },
+            { id: 125, name: "Marcadores", presentation: "(Set 6) Colores", description: "Set de 6 marcadores permanentes de colores variados", category: "Papelería", unitType: "unit", emporio: 3.50, plaza: 3.30, unicasa: 3.70, forum: 3.40, gama: 3.52, keywords: ["marcadores", "permanentes", "colores"] },
+            { id: 126, name: "Cinta Adhesiva", presentation: "(Unidad) Transparente", description: "Cinta adhesiva transparente, rollo grande", category: "Papelería", unitType: "unit", emporio: 1.00, plaza: 0.95, unicasa: 1.05, forum: 0.98, gama: 1.02, keywords: ["cinta", "adhesiva", "transparente"] },
+            { id: 127, name: "Pega en Barra", presentation: "(Unidad) Grande", description: "Pega en barra para uso escolar u oficina", category: "Papelería", unitType: "unit", emporio: 1.20, plaza: 1.10, unicasa: 1.30, forum: 1.15, gama: 1.22, keywords: ["pega", "barra", "escolar"] },
+            { id: 128, name: "Corrector Líquido", presentation: "(Unidad) Pluma", description: "Corrector líquido tipo pluma", category: "Papelería", unitType: "unit", emporio: 1.50, plaza: 1.45, unicasa: 1.55, forum: 1.48, gama: 1.52, keywords: ["corrector", "liquido", "pluma"] },
+            { id: 129, name: "Sacapuntas", presentation: "(Unidad) Metálico", description: "Sacapuntas metálico de un agujero", category: "Papelería", unitType: "unit", emporio: 0.50, plaza: 0.45, unicasa: 0.55, forum: 0.48, gama: 0.52, keywords: ["sacapuntas", "lapiz"] },
+            { id: 130, name: "Borrador", presentation: "(Unidad) Nata", description: "Borrador de nata para lápiz", category: "Papelería", unitType: "unit", emporio: 0.30, plaza: 0.28, unicasa: 0.32, forum: 0.29, gama: 0.31, keywords: ["borrador", "lapiz"] },
+            { id: 131, name: "Calculadora Científica", presentation: "(Unidad)", description: "Calculadora científica para estudiantes", category: "Electrónica", unitType: "unit", emporio: 15.00, plaza: 14.50, unicasa: 15.50, forum: 14.80, gama: 15.02, keywords: ["calculadora", "cientifica"] },
+            { id: 132, name: "Termo de Agua", presentation: "(500ml) Acero Inoxidable", description: "Termo para bebidas de acero inoxidable, 500ml", category: "Hogar", unitType: "unit", emporio: 8.00, plaza: 7.70, unicasa: 8.30, forum: 7.90, gama: 8.02, keywords: ["termo", "agua", "acero"] },
+            { id: 133, name: "Tazas de Café", presentation: "(Set 2) Cerámica", description: "Set de 2 tazas de café de cerámica", category: "Hogar", unitType: "unit", emporio: 6.00, plaza: 5.80, unicasa: 6.20, forum: 5.90, gama: 6.02, keywords: ["tazas", "cafe", "ceramica"] },
+            { id: 134, name: "Platos", presentation: "(Set 4) Melamina", description: "Set de 4 platos llanos de melamina", category: "Hogar", unitType: "unit", emporio: 10.00, plaza: 9.50, unicasa: 10.50, forum: 9.80, gama: 10.02, keywords: ["platos", "melamina", "vajilla"] },
+            { id: 135, name: "Vasos", presentation: "(Set 6) Vidrio", description: "Set de 6 vasos de vidrio para agua o jugo", category: "Hogar", unitType: "unit", emporio: 7.00, plaza: 6.80, unicasa: 7.20, forum: 6.90, gama: 7.02, keywords: ["vasos", "vidrio"] },
+            { id: 136, name: "Cubiertos", presentation: "(Set 16) Acero Inoxidable", description: "Set de 16 cubiertos de acero inoxidable (4 de cada)", category: "Hogar", unitType: "unit", emporio: 18.00, plaza: 17.50, unicasa: 18.50, forum: 17.80, gama: 18.02, keywords: ["cubiertos", "acero", "cocina"] },
+            { id: 137, name: "Olla", presentation: "(20cm) Antiadherente", description: "Olla con revestimiento antiadherente, 20cm de diámetro", category: "Hogar", unitType: "unit", emporio: 25.00, plaza: 24.00, unicasa: 26.00, forum: 24.50, gama: 25.02, keywords: ["olla", "antiadherente", "cocina"] },
+            { id: 138, name: "Sartén", presentation: "(24cm) Antiadherente", description: "Sartén con revestimiento antiadherente, 24cm de diámetro", category: "Hogar", unitType: "unit", emporio: 20.00, plaza: 19.50, unicasa: 20.50, forum: 19.80, gama: 20.02, keywords: ["sarten", "antiadherente", "cocina"] },
+            { id: 139, name: "Tabla de Cortar", presentation: "(Unidad) Plástico", description: "Tabla de cortar de plástico, tamaño mediano", category: "Hogar", unitType: "unit", emporio: 5.00, plaza: 4.80, unicasa: 5.20, forum: 4.90, gama: 5.02, keywords: ["tabla", "cortar", "cocina"] },
+            { id: 140, name: "Cuchillos de Cocina", presentation: "(Set 3)", description: "Set de 3 cuchillos de cocina (chef, pan, multiusos)", category: "Hogar", unitType: "unit", emporio: 12.00, plaza: 11.50, unicasa: 12.50, forum: 11.80, gama: 12.02, keywords: ["cuchillos", "cocina"] },
+            { id: 141, name: "Trapos de Cocina", presentation: "(Set 3) Algodón", description: "Set de 3 trapos de cocina de algodón absorbente", category: "Hogar", unitType: "unit", emporio: 3.00, plaza: 2.80, unicasa: 3.20, forum: 2.90, gama: 3.02, keywords: ["trapos", "cocina", "algodon"] },
+            { id: 142, name: "Esponjas de Limpieza", presentation: "(Paquete 5)", description: "Paquete de 5 esponjas abrasivas para limpieza", category: "Limpieza", unitType: "unit", emporio: 1.50, plaza: 1.40, unicasa: 1.60, forum: 1.45, gama: 1.52, keywords: ["esponjas", "limpieza"] },
+            { id: 143, name: "Guantes de Goma", presentation: "(Par) Talla M", description: "Guantes de goma para tareas de limpieza, talla M", category: "Limpieza", unitType: "unit", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 1.95, gama: 2.02, keywords: ["guantes", "goma", "limpieza"] },
+            { id: 144, name: "Cepillo de Baño", presentation: "(Unidad)", description: "Cepillo para limpiar inodoros", category: "Limpieza", unitType: "unit", emporio: 3.00, plaza: 2.90, unicasa: 3.10, forum: 2.95, gama: 3.02, keywords: ["cepillo", "baño", "inodoro"] },
+            { id: 145, name: "Ambientador", presentation: "(Spray) Lavanda", description: "Ambientador en spray con aroma a lavanda", category: "Limpieza", unitType: "unit", emporio: 2.50, plaza: 2.40, unicasa: 2.60, forum: 2.45, gama: 2.52, keywords: ["ambientador", "spray", "lavanda"] },
+            { id: 146, name: "Insecticida", presentation: "(Spray) Mata Cucarachas", description: "Insecticida en spray para cucarachas y rastreros", category: "Limpieza", unitType: "unit", emporio: 4.00, plaza: 3.80, unicasa: 4.20, forum: 3.90, gama: 4.02, keywords: ["insecticida", "cucarachas", "plagas"] },
+            { id: 147, name: "Detergente en Polvo", presentation: "(1kg) Las Llaves", description: "Detergente en polvo para ropa, 1kg", category: "Limpieza", unitType: "kg", emporio: 2.80, plaza: 2.70, unicasa: 2.90, forum: 2.75, gama: 2.82, keywords: ["detergente", "polvo", "las llaves", "ropa"] },
+            { id: 148, name: "Desinfectante", presentation: "(1Lt) Pino", description: "Desinfectante líquido con aroma a pino, 1 litro", category: "Limpieza", unitType: "Lt", emporio: 1.80, plaza: 1.75, unicasa: 1.85, forum: 1.78, gama: 1.82, keywords: ["desinfectante", "pino", "limpieza"] },
+            { id: 149, name: "Limpiador de Vidrios", presentation: "(500ml) Spray", description: "Limpiador de vidrios en spray, 500ml", category: "Limpieza", unitType: "Lt", emporio: 2.00, plaza: 1.90, unicasa: 2.10, forum: 1.95, gama: 2.02, keywords: ["limpiador", "vidrios", "spray"] },
+            { id: 150, name: "Pastillas para Lavavajillas", presentation: "(30 unidades)", description: "Pastillas para lavavajillas automáticos, 30 unidades", category: "Limpieza", unitType: "unit", emporio: 10.00, plaza: 9.50, unicasa: 10.50, forum: 9.80, gama: 10.02, keywords: ["pastillas", "lavavajillas"] },
+        ];
+
+
+        // Datos de las sedes de los supermercados con enlaces a Google Maps y redes sociales (ficticios)
+        const supermarketLocations = [
+            { name: "El Emporio (Chacao)", address: "Av. Francisco de Miranda, Centro Lido, Caracas", mapLink: "https://www.google.com/maps/search/El+Emporio+Chacao+Caracas", website: "https://www.elemporio.com", facebook: "https://www.facebook.com/elemporio", instagram: "https://www.instagram.com/elemporio" },
+            { name: "El Emporio (Las Mercedes)", address: "Calle Madrid, Las Mercedes, Caracas", mapLink: "https://www.google.com/maps/search/El+Emporio+Las+Mercedes+Caracas", website: "https://www.elemporio.com", facebook: "https://www.facebook.com/elemporio", instagram: "https://www.instagram.com/elemporio" },
+            { name: "El Plaza (Sambil)", address: "Av. Libertador, Centro Comercial Sambil, Caracas", mapLink: "https://www.google.com/maps/search/El+Plaza+Sambil+Caracas", website: "https://www.elplaza.com", facebook: "https://www.facebook.com/elplaza", instagram: "https://www.instagram.com/elplaza" },
+            { name: "El Plaza (El Hatillo)", address: "Calle La Paz, El Hatillo, Caracas", mapLink: "https://www.google.com/maps/search/El+Plaza+El+Hatillo+Caracas", website: "https://www.elplaza.com", facebook: "https://www.facebook.com/elplaza", instagram: "https://www.instagram.com/elplaza" },
+            { name: "Unicasa (Av. Urdaneta)", address: "Av. Urdaneta, Esquina de Animas, Caracas", mapLink: "https://www.google.com/maps/search/Unicasa+Av+Urdaneta+Caracas", website: "https://www.unicasa.com.ve", facebook: "https://www.facebook.com/unicasa", instagram: "https://www.instagram.com/unicasa" },
+            { name: "Unicasa (La Candelaria)", address: "Av. Este 2, La Candelaria, Caracas", mapLink: "https://www.google.com/maps/search/Unicasa+La+Candelaria+Caracas", website: "https://www.unicasa.com.ve", facebook: "https://www.facebook.com/unicasa", instagram: "https://www.instagram.com/unicasa" },
+            { name: "Forum (Chacao)", address: "Calle Elice, Torre Delta, Chacao, Caracas", mapLink: "https://www.google.com/maps/search/Forum+Chacao+Caracas", website: "https://www.forum.com", facebook: "https://www.facebook.com/forum", instagram: "https://www.instagram.com/forum" },
+            { name: "Forum (Altamira)", address: "Av. San Juan Bosco, Altamira, Caracas", mapLink: "https://www.google.com/maps/search/Forum+Altamira+Caracas", website: "https://www.forum.com", facebook: "https://www.facebook.com/forum", instagram: "https://www.instagram.com/forum" },
+            { name: "Gama (Los Palos Grandes)", address: "Av. Francisco de Miranda, Los Palos Grandes, Caracas", mapLink: "https://www.google.com/maps/search/Gama+Los+Palos+Grandes+Caracas", website: "https://www.gama.com.ve", facebook: "https://www.facebook.com/gama", instagram: "https://www.instagram.com/gama" },
+            { name: "Gama (La Castellana)", address: "Av. Principal de La Castellana, Caracas", mapLink: "https://www.google.com/maps/search/Gama+La+Castellana+Caracas", website: "https://www.gama.com.ve", facebook: "https://www.facebook.com/gama", instagram: "https://www.instagram.com/gama" },
+        ];
+
+
+        const tableBody = document.querySelector('#priceTable tbody');
+        const productSearchInput = document.getElementById('productSearch');
+        const supermarketFilterSelect = document.getElementById('supermarketFilter');
+        const applyFilterButton = document.getElementById('applyFilter');
+        const suggestionsBox = document.getElementById('suggestionsBox');
+        const searchMessage = document.getElementById('searchMessage');
+        // const downloadTableJpgButton = document.getElementById('downloadTableJpg'); // Eliminado
+        const floatingAssistantButton = document.getElementById('floatingAssistantButton');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpModalButton = document.getElementById('closeHelpModal');
+        const chatBox = document.getElementById('chatBox');
+        const chatInput = document.getElementById('chatInput');
+        const sendChatButton = document.getElementById('sendChat');
+        const chatOptionsContainer = document.querySelector('.chat-options');
+        const cameraInputButton = document.getElementById('cameraInputButton');
+        const voiceInputButton = document.getElementById('voiceInputButton');
+
+        const customListContainer = document.getElementById('customListContainer');
+        const customListUl = document.getElementById('customList');
+        const downloadCustomListJpgButton = document.getElementById('downloadCustomListJpg');
+        const clearCustomListButton = document.getElementById('clearCustomList');
+        const createNewListButton = document.getElementById('createNewListButton');
+        const analyzeListButton = document.getElementById('analyzeListButton');
+
+        const wifiStatusText = document.getElementById('wifiStatusText');
+        const wifiIcon = document.getElementById('wifiIcon');
+
+        const openLocationsButton = document.getElementById('openLocationsButton');
+        const supermarketLocationsContainer = document.getElementById('supermarketLocationsContainer');
+        const locationsList = document.getElementById('locationsList');
+        const closeLocationsButton = document.getElementById('closeLocationsButton');
+        const savingRecommendationDiv = document.getElementById('savingRecommendation');
+        const mainTableSection = document.getElementById('mainTableSection');
+
+        const modalContent = document.querySelector('.modal-content');
+        const modalHeaderDraggable = document.querySelector('.modal-header-draggable');
+
+        // Camera elements
+        const cameraFeed = document.getElementById('cameraFeed');
+        const cameraCanvas = document.getElementById('cameraCanvas');
+        const takePhotoButton = document.getElementById('takePhotoButton');
+        let cameraStream = null; // Para almacenar el stream de la cámara
+
+        // Loading Overlay elements
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingMessage = document.getElementById('loadingMessage');
+
+
+        let hideSuggestionsTimer;
+        let customProducts = JSON.parse(localStorage.getItem('customProducts')) || [];
+        let userType = localStorage.getItem('userType') || null;
+        let userGender = localStorage.getItem('userGender') || null;
+
+        // Timer para inactividad
+        let inactivityTimer;
+        const INACTIVITY_THRESHOLD = 20 * 60 * 1000; // 20 minutos en milisegundos
+
+        // Inicializar la API de voz
+        const synth = window.speechSynthesis;
+        let spanishVoice = null;
+
+        // Speech Recognition API
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isRecognizing = false;
+
+        // Función para obtener una voz en español neutro
+        function getSpanishVoice() {
+            const voices = synth.getVoices();
+            // Priorizar voces de Google español o una voz genérica en español de España
+            spanishVoice = voices.find(voice => voice.lang === 'es-ES' && voice.name.includes('Google español')) ||
+                           voices.find(voice => voice.lang === 'es-ES');
+            if (!spanishVoice && voices.length > 0) {
+                // Si no se encontró una voz es-ES, usar la primera voz disponible
+                spanishVoice = voices[0];
+            }
+        }
+
+        // Cargar voces cuando estén disponibles
+        if (synth.onvoiceschanged !== undefined) {
+            synth.onvoiceschanged = getSpanishVoice;
+        }
+        getSpanishVoice(); // Llamar al inicio por si las voces ya están cargadas
+
+        /**
+         * Muestra el overlay de carga con un mensaje.
+         * @param {string} message - El mensaje a mostrar.
+         */
+        function showLoadingOverlay(message) {
+            loadingMessage.textContent = message;
+            loadingOverlay.classList.remove('hidden');
+        }
+
+        /**
+         * Oculta el overlay de carga.
+         */
+        function hideLoadingOverlay() {
+            loadingOverlay.classList.add('hidden');
+        }
+
+        /**
+         * Renderiza la tabla de precios con los datos proporcionados.
+         * @param {Array<Object>} data - Array de objetos de productos con sus precios.
+         */
+        function renderTable(data) {
+            tableBody.innerHTML = ''; // Limpiar tabla antes de renderizar
+            if (data.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-gray-500">No se encontraron productos que coincidan con tu búsqueda.</td></tr>`;
+                return;
+            }
+
+            data.forEach(product => {
+                const row = document.createElement('tr');
+
+                // Obtener precios de los supermercados
+                const prices = {
+                    emporio: product.emporio,
+                    plaza: product.plaza,
+                    unicasa: product.unicasa,
+                    forum: product.forum,
+                    gama: product.gama // Añadir Gama
+                };
+
+                let bestPrice = Infinity;
+                let bestSupermarket = '';
+
+                // Encontrar el mejor precio
+                for (const [supermarket, price] of Object.entries(prices)) {
+                    if (price !== undefined && price < bestPrice) {
+                        bestPrice = price;
+                        bestSupermarket = supermarket;
+                    }
+                }
+
+                // Generar celdas de precios con porcentaje de ahorro/costo extra
+                let priceCellsHtml = '';
+                // Asegurarse de incluir 'gama' en el orden de las columnas
+                for (const supermarketKey of ['emporio', 'plaza', 'unicasa', 'forum', 'gama']) {
+                    const price = prices[supermarketKey];
+                    let cellContent = price ? price.toFixed(2) + '$' : 'N/A';
+                    let cellClass = '';
+
+                    if (price !== undefined && bestPrice !== Infinity) {
+                        if (price === bestPrice) {
+                            cellClass = 'best-price';
+                        } else {
+                            const percentageDifference = ((price - bestPrice) / bestPrice) * 100;
+                            if (percentageDifference > 0) {
+                                cellContent += ` (+${percentageDifference.toFixed(1)}%)`;
+                            }
+                        }
+                    }
+                    priceCellsHtml += `<td class="${cellClass}">${cellContent}</td>`;
+                }
+
+                row.innerHTML = `
+                    <td class="font-semibold">${product.name} ${product.presentation} <br><span class="text-sm text-gray-500">${product.description}</span></td>
+                    ${priceCellsHtml}
+                    <td class="best-price">${bestPrice !== Infinity ? bestPrice.toFixed(2) + '$' : 'N/A'} (${capitalizeFirstLetter(bestSupermarket)})</td>
+                    <td><button class="action-button !bg-green-500 hover:!bg-green-600 !px-3 !py-1 text-sm add-to-list-btn" data-product-id="${product.id}">Añadir a Lista</button></td>
+                `;
+                tableBody.appendChild(row);
+            });
+
+            // Añadir event listeners a los botones "Añadir a Lista"
+            document.querySelectorAll('.add-to-list-btn').forEach(button => {
+                button.addEventListener('click', (event) => {
+                    const productId = parseInt(event.target.dataset.productId);
+                    addProductToCustomList(productId);
+                });
+            });
+        }
+
+        /**
+         * Capitaliza la primera letra de una cadena.
+         * También mapea los nombres de supermercados para una mejor visualización.
+         * @param {string} string - La cadena a capitalizar.
+         * @returns {string} La cadena con la primera letra capitalizada o el nombre mapeado.
+         */
+        function capitalizeFirstLetter(string) {
+            if (!string) return '';
+            const map = {
+                emporio: 'El Emporio',
+                plaza: 'El Plaza',
+                unicasa: 'Unicasa',
+                forum: 'Forum',
+                gama: 'Gama' // Añadir Gama
+            };
+            return map[string] || string.charAt(0).toUpperCase() + string.slice(1);
+        }
+
+        /**
+         * Actualiza y muestra las sugerencias de productos.
+         * @param {string} searchTerm - El término de búsqueda actual.
+         */
+        function updateSuggestions(searchTerm) {
+            suggestionsBox.innerHTML = '';
+            const lowerCaseSearchTerm = searchTerm.toLowerCase();
+
+            if (lowerCaseSearchTerm.length === 0) {
+                suggestionsBox.classList.add('hidden');
+                return;
+            }
+
+            const matchingProducts = products.filter(product =>
+                product.name.toLowerCase().includes(lowerCaseSearchTerm) ||
+                (product.presentation && product.presentation.toLowerCase().includes(lowerCaseSearchTerm)) ||
+                (product.description && product.description.toLowerCase().includes(lowerCaseSearchTerm)) ||
+                (product.category && product.category.toLowerCase().includes(lowerCaseSearchTerm)) ||
+                (product.keywords && product.keywords.some(keyword => keyword.includes(lowerCaseSearchTerm)))
+            );
+
+            if (matchingProducts.length > 0) {
+                matchingProducts.forEach(product => {
+                    const suggestionItem = document.createElement('div');
+                    suggestionItem.classList.add('suggestion-item');
+                    suggestionItem.textContent = `${product.name} ${product.presentation}`;
+                    suggestionItem.addEventListener('click', () => {
+                        productSearchInput.value = product.name; // Solo el nombre para la búsqueda principal
+                        filterProducts(); // Filtra la tabla con la sugerencia seleccionada
+                        suggestionsBox.classList.add('hidden'); // Oculta las sugerencias
+                    });
+                    suggestionsBox.appendChild(suggestionItem);
+                });
+                suggestionsBox.classList.remove('hidden');
+            } else {
+                suggestionsBox.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Implementa un debounce para limitar la frecuencia de ejecución de una función.
+         * @param {Function} func - La función a debounced.
+         * @param {number} delay - El retardo en milisegundos.
+         * @returns {Function} La función debounced.
+         */
+        function debounce(func, delay) {
+            let timeout;
+            return function(...args) {
+                const context = this;
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(context, args), delay);
+            };
+        }
+
+        /**
+         * Filtra los productos según el texto de búsqueda y el supermercado seleccionado.
+         * También gestiona los mensajes de búsqueda y la lógica de búsqueda "inteligente".
+         */
+        function filterProducts() {
+            const searchTerm = productSearchInput.value.toLowerCase().trim();
+            const selectedSupermarket = supermarketFilterSelect.value;
+            searchMessage.classList.add('hidden'); // Ocultar mensaje por defecto
+
+            let filteredData = [];
+            if (searchTerm.length > 0) {
+                // Búsqueda "inteligente": busca en nombre, presentación, descripción, categoría y palabras clave
+                filteredData = products.filter(product => {
+                    const productNameLower = product.name.toLowerCase();
+                    const productPresentationLower = product.presentation ? product.presentation.toLowerCase() : '';
+                    const productDescriptionLower = product.description ? product.description.toLowerCase() : '';
+                    const productCategoryLower = product.category ? product.category.toLowerCase() : '';
+                    const productKeywords = product.keywords ? product.keywords.map(k => k.toLowerCase()) : [];
+
+                    const matchesSearchTerm = productNameLower.includes(searchTerm) ||
+                                              productPresentationLower.includes(searchTerm) ||
+                                              productDescriptionLower.includes(searchTerm) ||
+                                              productCategoryLower.includes(searchTerm) ||
+                                              productKeywords.some(keyword => keyword.includes(searchTerm));
+
+                    let matchesSupermarket = true;
+                    if (selectedSupermarket && product[selectedSupermarket] === undefined) {
+                        matchesSupermarket = false;
+                    }
+                    return matchesSearchTerm && matchesSupermarket;
+                });
+
+                const exactMatchFound = products.some(product =>
+                    (product.name.toLowerCase() + ' ' + (product.presentation || '')).trim() === searchTerm
+                );
+
+                if (filteredData.length > 0 && !exactMatchFound) {
+                    searchMessage.textContent = `Mostrando resultados para "${searchTerm}" y productos relacionados:`;
+                    searchMessage.classList.remove('hidden');
+                } else if (filteredData.length === 0) {
+                    searchMessage.textContent = `No se encontraron productos para "${searchTerm}". Intenta con otra palabra.`;
+                    searchMessage.classList.remove('hidden');
+                }
+            } else {
+                filteredData = products.filter(product => {
+                    let matchesSupermarket = true;
+                    if (selectedSupermarket && product[selectedSupermarket] === undefined) {
+                        matchesSupermarket = false;
+                    }
+                    return matchesSupermarket;
+                });
+            }
+
+            renderTable(filteredData);
+            updateSuggestions(searchTerm); // Actualizar sugerencias al filtrar
+
+            // Mostrar la tabla principal y ocultar la lista personalizada al aplicar filtro/buscar
+            mainTableSection.classList.remove('hidden');
+            customListContainer.classList.add('hidden-on-empty'); // Ocultar la lista personalizada
+            savingRecommendationDiv.classList.add('hidden'); // Ocultar recomendación al buscar en tabla principal
+        }
+
+        /**
+         * Genera y descarga el contenido de un elemento HTML como un archivo JPG.
+         * @param {HTMLElement} element - El elemento HTML a capturar.
+         * @param {string} filename - El nombre del archivo JPG a descargar.
+         */
+        function downloadAsJpg(element, filename) {
+            showLoadingOverlay('Descargando imagen...'); // Mensaje de descarga
+            // Aumentar la escala para una mejor resolución (4K es una referencia a alta calidad)
+            html2canvas(element, { scale: 4, logging: true, useCORS: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = canvas.toDataURL('image/jpeg', 1.0); // Calidad 1.0 para JPG
+                link.click();
+                hideLoadingOverlay();
+                addChatMessage('bot', adaptBotResponse('¡Tu imagen ha sido descargada con éxito!', userType, userGender, 'amigable'));
+            }).catch(error => {
+                console.error("Error al generar la imagen JPG:", error);
+                hideLoadingOverlay();
+                addChatMessage('bot', adaptBotResponse('Lo siento, hubo un error al intentar descargar la imagen. Por favor, inténtalo de nuevo.', userType, userGender, 'serio'));
+            });
+        }
+
+        /**
+         * Abre el modal del asistente.
+         */
+        function openHelp() {
+            helpModal.classList.remove('hidden');
+            chatInput.focus(); // Enfocar el input del chat al abrir
+            if (!userType || !userGender) {
+                promptUserTypeAndGender();
+            }
+            resetInactivityTimer(); // Resetear el timer al abrir el bot
+        }
+
+        /**
+         * Cierra el modal del asistente.
+         */
+        function closeHelp() {
+            helpModal.classList.add('hidden');
+            // Resetear chat al cerrar
+            chatBox.innerHTML = `
+                <div class="chat-message bot">¡Hola! Soy tu asistente virtual. ¿En qué puedo ayudarte hoy? Puedes preguntar sobre:
+                    <ul>
+                        <li>"Cómo buscar"</li>
+                        <li>"Cómo añadir a la lista"</li>
+                        <li>"Descargar"</li>
+                        <li>"Limpiar lista"</li>
+                        <li>"Supermercados y direcciones"</li>
+                        <li>"Precios y ahorro"</li>
+                        <li>"Escanear imagen"</li>
+                    </ul>
+                    <p class="text-sm text-gray-600 mt-2">
+                        <strong>Nota:</strong> Este asistente solo responde a texto y voz. No puedo procesar imágenes para buscar productos en internet.
+                    </p>
+                </div>
+            `;
+            if (isRecognizing) {
+                recognition.stop();
+            }
+            closeCamera(); // Asegurarse de cerrar la cámara si estaba abierta
+            resetInactivityTimer(); // Resetear el timer al cerrar el bot
+        }
+
+        /**
+         * Añade un mensaje al cuadro de chat y lo reproduce con voz.
+         * @param {string} sender - 'user' o 'bot'.
+         * @param {string} message - El texto del mensaje.
+         */
+        function addChatMessage(sender, message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('chat-message', sender);
+            messageDiv.innerHTML = message; // Usar innerHTML para permitir listas y negritas
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight; // Scroll al final
+
+            if (sender === 'bot') {
+                // Eliminar asteriscos para la lectura de voz
+                const cleanMessage = message.replace(/\*\*/g, '');
+                speakText(cleanMessage);
+            }
+            resetInactivityTimer(); // Resetear el timer con cada interacción
+        }
+
+        /**
+         * Reproduce un texto utilizando la API de voz del navegador con voz de español neutro.
+         * @param {string} text - El texto a reproducir.
+         */
+        function speakText(text) {
+            if (synth.speaking) {
+                synth.cancel(); // Detener cualquier habla anterior
+            }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES'; // Establecer idioma a español (generalmente neutro)
+            if (spanishVoice) {
+                utterance.voice = spanishVoice;
+            } else {
+                // Si no se encontró una voz específica, intentar de nuevo
+                getSpanishVoice();
+                if (spanishVoice) utterance.voice = spanishVoice;
+            }
+            synth.speak(utterance);
+        }
+
+        /**
+         * Determina el tono del usuario (simulado).
+         * @param {string} text - El texto del usuario.
+         * @returns {string} 'vacilando', 'serio', 'amigable'.
+         */
+        function getTone(text) {
+            const lowerText = text.toLowerCase();
+            if (lowerText.includes('jajaja') || lowerText.includes('broma') || lowerText.includes('chiste') || lowerText.includes('vacilando')) {
+                return 'vacilando';
+            }
+            if (lowerText.includes('por favor') || lowerText.includes('gracias') || lowerText.includes('amable')) {
+                return 'amigable';
+            }
+            return 'serio';
+        }
+
+        /**
+         * Adapta la respuesta del bot según el tipo de usuario, género y el tono.
+         * @param {string} baseResponse - La respuesta base del bot.
+         * @param {string} currentUserType - El tipo de usuario.
+         * @param {string} currentUserGender - El género del usuario.
+         * @param {string} tone - El tono detectado.
+         * @returns {string} La respuesta adaptada.
+         */
+        function adaptBotResponse(baseResponse, currentUserType, currentUserGender, tone) {
+            let adaptedResponse = baseResponse;
+
+            // Adaptación por tono
+            if (tone === 'vacilando') {
+                adaptedResponse = `(Con un tono juguetón) ¡Jeje! Entiendo que te gusta el humor. Pero hablando en serio, ${baseResponse}`;
+            } else if (tone === 'amigable') {
+                adaptedResponse = `¡Claro que sí! ${baseResponse}`;
+            }
+
+            // Adaptación por tipo de usuario
+            if (currentUserType === 'niño') {
+                adaptedResponse = `Hola pequeño/a, ${adaptedResponse.toLowerCase().replace('puedes', 'puedes')} de una forma sencilla.`;
+            } else if (currentUserType === 'anciano') {
+                adaptedResponse = `Estimado/a, con gusto le explico: ${adaptedResponse}`;
+            } else if (currentUserType === 'discapacitado') {
+                adaptedResponse = `Entendido. Haré mi mejor esfuerzo para ser lo más claro y útil posible. Si necesitas alguna adaptación especial o tienes dificultades, por favor, dímelo. ${adaptedResponse}`;
+            }
+
+            // Adaptación por género (solo para saludos iniciales o frases específicas)
+            if (currentUserGender === 'femenino' && adaptedResponse.startsWith('¡Hola!')) {
+                adaptedResponse = adaptedResponse.replace('¡Hola!', '¡Hola, bienvenida!');
+            } else if (currentUserGender === 'masculino' && adaptedResponse.startsWith('¡Hola!')) {
+                adaptedResponse = adaptedResponse.replace('¡Hola!', '¡Hola, bienvenido!');
+            }
+
+            return adaptedResponse;
+        }
+
+
+        /**
+         * Maneja la lógica del asistente virtual.
+         */
+        async function handleChatInput(input) {
+            const userInput = (input || chatInput.value).trim();
+            if (userInput === '') return;
+
+            addChatMessage('user', userInput);
+            chatInput.value = ''; // Limpiar input
+
+            const tone = getTone(userInput);
+            let botResponse = '';
+
+            if (!userType || !userGender) {
+                // Esto no debería ocurrir si promptUserTypeAndGender se llama al inicio, pero como fallback
+                botResponse = adaptBotResponse('Por favor, dime tu género y si eres un niño, un adulto, un anciano o una persona con discapacidad para poder adaptarme mejor a ti.', null, null, tone);
+                addChatMessage('bot', botResponse);
+                return;
+            }
+
+            const lowerInput = userInput.toLowerCase();
+
+            if (lowerInput.includes('buscar') || lowerInput.includes('encontrar')) {
+                botResponse = 'Para buscar un producto, escribe su nombre en el campo "Buscar producto..." en la parte superior. Puedes usar palabras clave como "refresco" para ver todas las marcas y presentaciones disponibles (Coca-Cola, Pepsi, Glup, etc.), o buscar detalles específicos como "Doritos Flamin\' Hot (150g)". A medida que escribes, verás sugerencias. Luego, haz clic en "Aplicar Filtro" o presiona Enter.';
+            } else if (lowerInput.includes('añadir') || lowerInput.includes('agregar') || lowerInput.includes('lista')) {
+                botResponse = 'Para añadir un producto a tu lista personalizada, busca el producto en la tabla principal y haz clic en el botón "Añadir a Lista" en la última columna. Se agregará a "Mi Lista Personalizada". Puedes ajustar la cantidad de cada producto en tu lista, incluso en gramos para productos por peso. Para crear una lista completamente nueva, usa el botón "Crear Nueva Lista".';
+            } else if (lowerInput.includes('descargar') || lowerInput.includes('guardar')) {
+                botResponse = 'Puedes descargar tu lista personalizada haciendo clic en "Descargar Mi Lista (JPG)". La descarga se iniciará directamente.';
+            } else if (lowerInput.includes('limpiar') || lowerInput.includes('borrar')) {
+                botResponse = 'Para limpiar todos los productos de tu lista personalizada, ve a la sección "Mi Lista Personalizada" y haz clic en el botón "Limpiar Lista". La sección de la lista se ocultará hasta que crees una nueva.';
+            } else if (lowerInput.includes('supermercados') || lowerInput.includes('direcciones') || lowerInput.includes('sedes')) {
+                botResponse = 'Puedes ver las direcciones de los supermercados haciendo clic en el botón "Ver Direcciones" en la parte superior de la página. También encontrarás enlaces a sus páginas web y redes sociales.';
+            } else if (lowerInput.includes('precios') || lowerInput.includes('ahorro') || lowerInput.includes('porcentaje')) {
+                botResponse = 'La aplicación te ayuda a comparar precios y encontrar el "Mejor Precio" para cada producto. También te muestra el porcentaje de cuánto más caro es un producto en un supermercado respecto al mejor precio disponible. Para un análisis de ahorro de tu lista completa, haz clic en "Analizar Lista".';
+            } else if (lowerInput.includes('hola') || lowerInput.includes('saludos')) {
+                botResponse = '¡Hola! ¿Cómo puedo ayudarte hoy?';
+            } else if (lowerInput.includes('gracias')) {
+                botResponse = 'De nada. Estoy aquí para ayudarte.';
+            } else if (lowerInput.includes('escanear imagen') || lowerInput.includes('adjuntar imagen') || lowerInput.includes('foto') || lowerInput.includes('camara')) {
+                botResponse = 'Para escanear una imagen, haz clic en el icono de la cámara, toma una foto y la analizaré. Te diré qué productos creo ver y si quieres buscar sus precios. Ten en cuenta que mi capacidad de entender imágenes está mejorando, y los precios son de ejemplo, no en tiempo real de internet.';
+            } else if (lowerInput.includes('internet') || lowerInput.includes('wifi') || lowerInput.includes('online')) {
+                botResponse = 'La aplicación muestra un indicador de Wi-Fi para señalar tu conexión a internet. Sin embargo, por razones de seguridad y técnicas, esta aplicación no puede buscar precios en tiempo real directamente en los sitios web de los supermercados. Los precios son de ejemplo.';
+            } else if (lowerInput.includes('mover ventana') || lowerInput.includes('cambiar tamaño ventana')) {
+                botResponse = '¡Claro! Puedes arrastrar la ventana del asistente desde su encabezado para moverla. Para cambiar su tamaño, arrastra la esquina inferior derecha de la ventana. Si haces clic fuera de mí, me cerraré.';
+            } else if (lowerInput.includes('hablar con el bot') || lowerInput.includes('mensaje de voz') || lowerInput.includes('microfono')) {
+                botResponse = 'Sí, puedes usar el icono de micrófono. Solo haz clic en él, espera la señal, habla y luego haz clic de nuevo o espera a que termine para que transcriba tu mensaje. ¡Es muy práctico!';
+            } else if (lowerInput.includes('personalidad') || lowerInput.includes('como eres')) {
+                botResponse = 'Soy un asistente virtual diseñado para ayudarte con tus compras. Intento ser amigable y útil. Mi "personalidad" se adapta un poco a cómo me hablas y a tu perfil para darte la mejor experiencia posible.';
+            } else if (lowerInput.includes('aprender') || lowerInput.includes('adaptarse')) {
+                botResponse = 'Me adapto a tu estilo de conversación y recuerdo tu perfil (niño, adulto, etc.) para darte respuestas más adecuadas. Sin embargo, para "aprender" de forma profunda sobre tus preferencias individuales o recordar tu historial de compras a largo plazo, necesitaría una base de datos más compleja y un sistema de inteligencia artificial que no es posible en esta versión de demostración. Pero siempre estoy aprendiendo a darte mejores respuestas generales.';
+            } else if (lowerInput.includes('quien eres') || lowerInput.includes('tu funcion')) {
+                botResponse = 'Soy tu asistente de compras. Mi función es ayudarte a comparar precios de productos, gestionar tu lista de compras, encontrar supermercados y darte consejos para ahorrar. ¡Estoy aquí para hacer tu vida más fácil!';
+            }
+            else {
+                // Intentar buscar el producto directamente si no es una pregunta general
+                const matchedProducts = products.filter(product =>
+                    product.name.toLowerCase().includes(lowerInput) ||
+                    (product.presentation && product.presentation.toLowerCase().includes(lowerInput)) ||
+                    (product.description && product.description.toLowerCase().includes(lowerInput)) ||
+                    (product.keywords && product.keywords.some(keyword => lowerInput.includes(keyword)))
+                );
+
+                if (matchedProducts.length > 0) {
+                    const productNames = matchedProducts.map(p => `${p.name} ${p.presentation}`).join(', ');
+                    botResponse = `Entiendo que buscas productos como: ${productNames}. ¿Te gustaría que te muestre sus precios en la tabla principal?`;
+                    // Opcional: podrías llamar a filterProducts(matchedProducts) aquí si quieres que la tabla se actualice automáticamente.
+                } else {
+                    botResponse = 'Lo siento, no entiendo tu pregunta. Por favor, intenta reformularla o pregunta sobre los temas listados (cómo buscar, cómo añadir a la lista, descargar, limpiar lista, supermercados y direcciones, precios y ahorro, escanear imagen, mover ventana, hablar con el bot).';
+                }
+            }
+            addChatMessage('bot', adaptBotResponse(botResponse, userType, userGender, tone));
+        }
+
+        /**
+         * Añade un producto a la lista personalizada.
+         * @param {number} productId - El ID del producto a añadir.
+         */
+        function addProductToCustomList(productId) {
+            const productToAdd = products.find(p => p.id === productId);
+            if (productToAdd && !customProducts.some(p => p.id === productId)) {
+                // Añadir cantidad inicial basada en el tipo de unidad
+                let initialQuantity = 1;
+                if (productToAdd.unitType === 'kg' || productToAdd.unitType === 'Lt') {
+                    initialQuantity = 0.5; // Por defecto 0.5kg/Lt
+                }
+                customProducts.push({ ...productToAdd, quantity: initialQuantity });
+                localStorage.setItem('customProducts', JSON.stringify(customProducts));
+                renderCustomList();
+                customListContainer.classList.remove('hidden-on-empty'); // Asegurarse de que el contenedor sea visible
+                mainTableSection.classList.add('hidden'); // Ocultar tabla principal
+                savingRecommendationDiv.classList.add('hidden'); // Ocultar recomendación al añadir
+            }
+        }
+
+        /**
+         * Actualiza la cantidad de un producto en la lista personalizada.
+         * @param {number} productId - El ID del producto a actualizar.
+         * @param {number} newQuantity - La nueva cantidad.
+         */
+        function updateProductQuantity(productId, newQuantity) {
+            const productIndex = customProducts.findIndex(p => p.id === productId);
+            if (productIndex !== -1) {
+                customProducts[productIndex].quantity = newQuantity;
+                localStorage.setItem('customProducts', JSON.stringify(customProducts));
+                renderCustomList(); // Re-renderizar para reflejar el cambio y recalcular
+            }
+        }
+
+        /**
+         * Elimina un producto de la lista personalizada.
+         * @param {number} productId - El ID del producto a eliminar.
+         */
+        function removeProductFromCustomList(productId) {
+            customProducts = customProducts.filter(p => p.id !== productId);
+            localStorage.setItem('customProducts', JSON.stringify(customProducts));
+            renderCustomList();
+            if (customProducts.length === 0) {
+                customListContainer.classList.add('hidden-on-empty');
+                savingRecommendationDiv.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Renderiza la lista personalizada en la UI.
+         */
+        function renderCustomList() {
+            customListUl.innerHTML = '';
+            if (customProducts.length === 0) {
+                customListUl.innerHTML = '<li class="text-center text-gray-500 py-4">Tu lista está vacía. ¡Añade productos para empezar!</li>';
+                customListContainer.classList.add('hidden-on-empty'); // Ocultar si está vacía
+                savingRecommendationDiv.classList.add('hidden'); // Ocultar recomendación si la lista está vacía
+                return;
+            } else {
+                customListContainer.classList.remove('hidden-on-empty'); // Mostrar si tiene elementos
+            }
+
+            const supermarketKeys = ['emporio', 'plaza', 'unicasa', 'forum', 'gama']; // Añadir Gama
+            const supermarketNames = {
+                emporio: 'El Emporio',
+                plaza: 'El Plaza',
+                unicasa: 'Unicasa',
+                forum: 'Forum',
+                gama: 'Gama' // Añadir Gama
+            };
+
+            customProducts.forEach(item => {
+                const product = products.find(p => p.id === item.id);
+                if (!product) return;
+
+                const li = document.createElement('li');
+                const unitDisplay = product.unitType === 'kg' ? 'kg' : (product.unitType === 'Lt' ? 'Lt' : 'unidad(es)');
+                const stepValue = (product.unitType === 'kg' || product.unitType === 'Lt') ? '0.01' : '1';
+                const minQuantity = (product.unitType === 'kg' || product.unitType === 'Lt') ? '0.01' : '1';
+
+                let pricesHtml = '';
+                let bestIndividualPrice = Infinity;
+                let bestIndividualMarket = '';
+
+                // Encontrar el mejor precio individual para este producto
+                for (const key of supermarketKeys) {
+                    const price = product[key];
+                    if (price !== undefined && price < bestIndividualPrice) {
+                        bestIndividualPrice = price;
+                        bestIndividualMarket = key;
+                    }
+                }
+
+                // Generar el HTML para los precios de cada supermercado
+                for (const key of supermarketKeys) {
+                    const price = product[key];
+                    const displayPrice = price ? (price * item.quantity).toFixed(2) + '$' : 'N/A';
+                    const marketName = supermarketNames[key];
+                    const isBest = (price === bestIndividualPrice && price !== undefined) ? 'best-individual-price' : '';
+                    pricesHtml += `<span class="${isBest}"><strong>${marketName}:</strong> ${displayPrice}</span>`; // Bold supermarket name
+                }
+
+                li.innerHTML = `
+                    <div class="product-main-info">
+                        <div class="product-name-quantity">
+                            <span>${product.name} ${product.presentation}</span>
+                            <input type="number" class="quantity-input" value="${item.quantity}" step="${stepValue}" min="${minQuantity}" data-product-id="${product.id}">
+                            <span>${unitDisplay}</span>
+                        </div>
+                        <button class="remove-button" data-product-id="${product.id}">Eliminar</button>
+                    </div>
+                    <div class="product-prices">
+                        ${pricesHtml}
+                    </div>
+                `;
+                li.querySelector('.remove-button').addEventListener('click', (event) => {
+                    const productId = parseInt(event.target.dataset.productId);
+                    removeProductFromCustomList(productId);
+                });
+                li.querySelector('.quantity-input').addEventListener('change', (event) => {
+                    const productId = parseInt(event.target.dataset.productId);
+                    let newQuantity = parseFloat(event.target.value);
+                    if (isNaN(newQuantity) || newQuantity < parseFloat(minQuantity)) {
+                        newQuantity = parseFloat(minQuantity);
+                        event.target.value = newQuantity;
+                    }
+                    updateProductQuantity(productId, newQuantity);
+                });
+                customListUl.appendChild(li);
+            });
+        }
+
+        /**
+         * Limpia todos los productos de la lista personalizada.
+         */
+        function clearCustomList() {
+            customProducts = [];
+            localStorage.removeItem('customProducts');
+            renderCustomList();
+            addChatMessage('bot', adaptBotResponse('Tu lista personalizada ha sido limpiada. ¡Puedes empezar una nueva!', userType, userGender, 'amigable'));
+            savingRecommendationDiv.classList.add('hidden'); // Ocultar recomendación al limpiar
+            customListContainer.classList.add('hidden-on-empty'); // Ocultar el contenedor al limpiar
+        }
+
+        /**
+         * Crea una nueva lista (limpia la actual) y muestra la sección de la lista personalizada.
+         */
+        function createNewList() {
+            clearCustomList(); // Esto ya oculta la lista y la recomendación
+            customListContainer.classList.remove('hidden-on-empty'); // Asegurarse de que el contenedor sea visible
+            mainTableSection.classList.add('hidden'); // Ocultar la tabla principal
+            supermarketLocationsContainer.classList.add('hidden'); // Ocultar direcciones
+            productSearchInput.value = ''; // Limpiar el campo de búsqueda
+            supermarketFilterSelect.value = ''; // Reiniciar filtro de supermercado
+            renderTable(products); // Renderizar la tabla principal con todos los productos
+        }
+
+        /**
+         * Renderiza la lista de supermercados y sus direcciones.
+         */
+        function renderSupermarketLocations() {
+            locationsList.innerHTML = '';
+            supermarketLocations.forEach(location => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span class="location-name">${location.name}</span>
+                    <span class="location-address">${location.address}</span>
+                    <div class="flex flex-wrap mt-2">
+                        <a href="${location.mapLink}" target="_blank" class="map-link social-link">
+                            <div class="map-icon social-icon"></div> Google Maps
+                        </a>
+                        ${location.website ? `<a href="${location.website}" target="_blank" class="social-link">
+                            <div class="website-icon social-icon"></div> Web
+                        </a>` : ''}
+                        ${location.facebook ? `<a href="${location.facebook}" target="_blank" class="social-link">
+                            <div class="facebook-icon social-icon"></div> Facebook
+                        </a>` : ''}
+                        ${location.instagram ? `<a href="${location.instagram}" target="_blank" class="social-link">
+                            <div class="instagram-icon social-icon"></div> Instagram
+                        </a>` : ''}
+                    </div>
+                `;
+                locationsList.appendChild(li);
+            });
+        }
+
+        /**
+         * Realiza un análisis de ahorro para la lista personalizada y recomienda el mejor supermercado.
+         */
+        function analyzeCustomListSavings() {
+            if (customProducts.length === 0) {
+                savingRecommendationDiv.classList.add('hidden');
+                addChatMessage('bot', adaptBotResponse('Tu lista está vacía, no puedo realizar un análisis de ahorro. ¡Añade algunos productos primero!', userType, userGender, 'serio'));
+                return;
+            }
+
+            const supermarketTotals = {
+                emporio: 0,
+                plaza: 0,
+                unicasa: 0,
+                forum: 0,
+                gama: 0 // Añadir Gama
+            };
+
+            const supermarketNames = {
+                emporio: 'El Emporio',
+                plaza: 'El Plaza',
+                unicasa: 'Unicasa',
+                forum: 'Forum',
+                gama: 'Gama' // Añadir Gama
+            };
+
+            const potentialIndividualSavings = []; // Para productos que son más baratos individualmente en otros mercados
+
+            // Calcular el costo total para cada supermercado para los productos en la lista personalizada
+            customProducts.forEach(item => {
+                const product = products.find(p => p.id === item.id);
+                if (!product) return;
+
+                let bestProductPrice = Infinity;
+                let bestProductMarket = '';
+
+                // Iterar sobre todas las claves de supermercado para encontrar el mejor precio individual
+                for (const marketKey in supermarketTotals) {
+                    const price = product[marketKey];
+                    if (price !== undefined) {
+                        const cost = price * item.quantity;
+                        supermarketTotals[marketKey] += cost;
+                        if (price < bestProductPrice) {
+                            bestProductPrice = price;
+                            productBestMarket = marketKey;
+                        }
+                    }
+                }
+            });
+
+            let bestOverallSupermarket = '';
+            let lowestOverallCost = Infinity;
+
+            // Encontrar el supermercado con el costo total más bajo para la lista personalizada
+            for (const marketKey in supermarketTotals) {
+                if (supermarketTotals[marketKey] < lowestOverallCost) {
+                    lowestOverallCost = supermarketTotals[marketKey];
+                    bestOverallSupermarket = marketKey;
+                }
+            }
+
+            let recommendationHtml = ``;
+            let recommendationTextForSpeech = '';
+
+            if (bestOverallSupermarket) {
+                recommendationHtml += `<p>Para tu lista de compras actual, el **${supermarketNames[bestOverallSupermarket]}** parece ser la mejor opción para la mayoría de tus productos, con un costo total estimado de **${lowestOverallCost.toFixed(2)}$**.</p>`;
+                recommendationTextForSpeech += `Para tu lista de compras actual, el ${supermarketNames[bestOverallSupermarket]} parece ser la mejor opción para la mayoría de tus productos, con un costo total estimado de ${lowestOverallCost.toFixed(2)} dólares.`;
+
+                customProducts.forEach(item => {
+                    const product = products.find(p => p.id === item.id);
+                    if (!product) return;
+
+                    let productBestPrice = Infinity;
+                    let productBestMarket = '';
+
+                    for (const marketKey in supermarketTotals) {
+                        const price = product[marketKey];
+                        if (price !== undefined && price < productBestPrice) {
+                            productBestPrice = price;
+                            productBestMarket = marketKey;
+                        }
+                    }
+
+                    // Si el mejor mercado para este producto individual no es el mejor mercado general
+                    if (productBestMarket !== bestOverallSupermarket) {
+                        const priceInBestOverallMarket = product[bestOverallSupermarket];
+                        if (priceInBestOverallMarket !== undefined && productBestPrice < priceInBestOverallMarket) {
+                            const saving = (priceInBestOverallMarket - productBestPrice) * item.quantity;
+                            potentialIndividualSavings.push(`<li>**${product.name} ${product.presentation}**: podrías ahorrar comprándolo en **${capitalizeFirstLetter(productBestMarket)}** (ahorro estimado: ${saving.toFixed(2)}$).</li>`);
+                            recommendationTextForSpeech += ` Para ${product.name} ${product.presentation}, podrías ahorrar comprándolo en ${capitalizeFirstLetter(productBestMarket)}, con un ahorro estimado de ${saving.toFixed(2)} dólares.`;
+                        }
+                    }
+                });
+
+                if (potentialIndividualSavings.length > 0) {
+                    recommendationHtml += `<p class="mt-4">Sin embargo, si estás dispuesto a dividir tu compra, podrías ahorrar aún más en los siguientes productos:</p><ul>${potentialIndividualSavings.join('')}</ul>`;
+                } else {
+                    recommendationHtml += `<p class="mt-4">¡Parece que ${supermarketNames[bestOverallSupermarket]} ya tiene los mejores precios para todos los productos de tu lista!</p>`;
+                    recommendationTextForSpeech += ` Parece que ${supermarketNames[bestOverallSupermarket]} ya tiene los mejores precios para todos los productos de tu lista.`;
+                }
+            } else {
+                recommendationHtml = `<p>No hay suficientes datos de precios en tu lista para analizar el ahorro entre supermercados.</p>`;
+                recommendationTextForSpeech = `No hay suficientes datos de precios en tu lista para analizar el ahorro entre supermercados.`;
+            }
+
+            savingRecommendationDiv.innerHTML = recommendationHtml;
+            savingRecommendationDiv.classList.remove('hidden');
+            speakText(recommendationTextForSpeech); // Leer el análisis con voz
+        }
+
+
+        /**
+         * Actualiza el estado del indicador de Wi-Fi.
+         * En esta demo, siempre estará conectado.
+         */
+        function updateWifiStatus() {
+            // En una aplicación real, aquí se usaría navigator.onLine o una API de red.
+            // Para esta demo, siempre se mostrará como conectado.
+            const isOnline = true; // Simula que siempre está online
+
+            if (isOnline) {
+                wifiStatusText.textContent = 'Conectado a Internet (solo para funciones de la app)';
+                wifiIcon.classList.remove('disconnected');
+            } else {
+                wifiStatusText.textContent = 'Desconectado de Internet';
+                wifiIcon.classList.add('disconnected');
+            }
+        }
+
+        // --- Funcionalidad de Arrastrar y Redimensionar el Modal ---
+        let isDragging = false;
+        let offset = { x: 0, y: 0 };
+
+        modalHeaderDraggable.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            modalContent.style.cursor = 'grabbing';
+            offset = {
+                x: e.clientX - modalContent.getBoundingClientRect().left,
+                y: e.clientY - modalContent.getBoundingClientRect().top
+            };
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault(); // Evitar selección de texto durante el arrastre
+
+            let newLeft = e.clientX - offset.x;
+            let newTop = e.clientY - offset.y;
+
+            // Limitar el arrastre para que el modal no salga completamente de la ventana
+            const maxX = window.innerWidth - modalContent.offsetWidth;
+            const maxY = window.innerHeight - modalContent.offsetHeight;
+
+            newLeft = Math.max(0, Math.min(newLeft, maxX));
+            newTop = Math.max(0, Math.min(newTop, maxY));
+
+            modalContent.style.left = `${newLeft}px`;
+            modalContent.style.top = `${newTop}px`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            modalContent.style.cursor = 'auto';
+        });
+
+        // Cierre del modal al hacer clic fuera de él
+        helpModal.addEventListener('click', (event) => {
+            if (event.target === helpModal) {
+                closeHelp();
+            }
+        });
+
+        // --- Funcionalidad de Entrada de Voz ---
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false; // Reconoce una sola frase a la vez
+            recognition.lang = 'es-ES'; // Idioma para el reconocimiento
+
+            recognition.onstart = () => {
+                isRecognizing = true;
+                voiceInputButton.style.backgroundColor = '#ef4444'; // red-500
+                chatInput.placeholder = 'Escuchando...';
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                chatInput.value = transcript;
+                handleChatInput(transcript); // Enviar al bot
+            };
+
+            recognition.onend = () => {
+                isRecognizing = false;
+                voiceInputButton.style.backgroundColor = '#a855f7'; // purple-500
+                chatInput.placeholder = 'Escribe tu pregunta aquí...';
+            };
+
+            recognition.onerror = (event) => {
+                console.error('Speech recognition error:', event.error);
+                addChatMessage('bot', adaptBotResponse(`Hubo un error con el reconocimiento de voz: ${event.error}. Por favor, inténtalo de nuevo.`, userType, userGender, 'serio'));
+                isRecognizing = false;
+                voiceInputButton.style.backgroundColor = '#a855f7'; // purple-500
+                chatInput.placeholder = 'Escribe tu pregunta aquí...';
+            };
+
+            voiceInputButton.addEventListener('click', () => {
+                if (isRecognizing) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            });
+        } else {
+            voiceInputButton.style.display = 'none'; // Ocultar el botón si no es soportado
+            addChatMessage('bot', 'Tu navegador no soporta el reconocimiento de voz. Por favor, usa la entrada de texto.');
+        }
+
+        // --- Funcionalidad de Cámara ---
+        async function openCamera() {
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                cameraFeed.srcObject = cameraStream;
+                cameraFeed.classList.remove('hidden');
+                takePhotoButton.classList.remove('hidden');
+                // Hide chat elements temporarily
+                chatInput.classList.add('hidden');
+                sendChatButton.classList.add('hidden');
+                voiceInputButton.classList.add('hidden');
+                chatOptionsContainer.classList.add('hidden');
+                cameraCanvas.classList.add('hidden'); // Ensure canvas is hidden
+                chatBox.scrollTop = chatBox.scrollHeight; // Scroll to bottom to show camera feed
+            } catch (error) {
+                console.error('Error al acceder a la cámara:', error);
+                addChatMessage('bot', adaptBotResponse('No pude acceder a la cámara. Asegúrate de haber dado permiso y de que no esté en uso por otra aplicación.', userType, userGender, 'serio'));
+                closeCamera(); // Limpiar el estado
+            }
+        }
+
+        function closeCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            cameraFeed.classList.add('hidden');
+            takePhotoButton.classList.add('hidden');
+            cameraCanvas.classList.add('hidden');
+            // Show chat elements again
+            chatInput.classList.remove('hidden');
+            sendChatButton.classList.remove('hidden');
+voiceInputButton.classList.remove('hidden');
+            chatOptionsContainer.classList.remove('hidden');
+        }
+
+        takePhotoButton.addEventListener('click', () => {
+            const context = cameraCanvas.getContext('2d');
+            cameraCanvas.width = cameraFeed.videoWidth;
+            cameraCanvas.height = cameraFeed.videoHeight;
+            context.drawImage(cameraFeed, 0, 0, cameraCanvas.width, cameraCanvas.height);
+            closeCamera(); // Detener la cámara después de tomar la foto
+            cameraCanvas.classList.remove('hidden'); // Mostrar la foto capturada
+
+            const base64ImageData = cameraCanvas.toDataURL('image/jpeg', 0.9).split(',')[1]; // Calidad 0.9
+
+            analyzeImageWithLLM(base64ImageData, 'image/jpeg');
+        });
+
+        cameraInputButton.addEventListener('click', openCamera);
+
+        // --- Funcionalidad de Adjuntar Imagen (Simulada con LLM de Visión) ---
+        async function analyzeImageWithLLM(base64ImageData, mimeType) {
+            addChatMessage('bot', adaptBotResponse('Permíteme un momento mientras analizo la imagen...', userType, userGender, 'serio'));
+
+            let chatHistory = [];
+            // Prompt más específico para detectar productos
+            const prompt = "Analiza esta imagen. Si contiene productos de consumo (comida, bebida, limpieza, higiene, etc.), nómbralos de forma concisa (ej. 'manzanas, leche, pan'). Si no hay productos claros, o si la imagen es de otra cosa (ej. un paisaje, una persona, un documento), simplemente responde: 'No se detectaron productos.'";
+            chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType,
+                                    data: base64ImageData
+                                }
+                            }
+                        ]
+                    }
+                ],
+            };
+
+            const apiKey = ""; // Canvas proporcionará la API Key en tiempo de ejecución
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                let identifiedText = "No pude identificar productos específicos en la imagen.";
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    identifiedText = result.candidates[0].content.parts[0].text;
+                }
+
+                if (identifiedText.toLowerCase().includes('no se detectaron productos.')) {
+                    addChatMessage('bot', adaptBotResponse(`Analicé la imagen y parece que no hay productos de consumo claros. Por lo tanto, no la analizaré para precios. ¿Hay algo más en lo que pueda ayudarte?`, userType, userGender, 'serio'));
+                } else {
+                    // Intentar buscar productos en nuestra base de datos local basados en la descripción del LLM
+                    const identifiedKeywords = identifiedText.toLowerCase().split(/[ ,.]+/).filter(word => word.length > 2);
+                    const matchedProducts = products.filter(product =>
+                        identifiedKeywords.some(keyword =>
+                            product.name.toLowerCase().includes(keyword) ||
+                            (product.presentation && product.presentation.toLowerCase().includes(keyword)) ||
+                            (product.description && product.description.toLowerCase().includes(keyword)) ||
+                            (product.keywords && product.keywords.some(pk => pk.includes(keyword)))
+                        )
+                    );
+
+                    if (matchedProducts.length > 0) {
+                        const productNames = matchedProducts.map(p => `${p.name} ${p.presentation}`).join(', ');
+                        addChatMessage('bot', adaptBotResponse(`En la imagen parece haber productos como: ${productNames}. ¿Te gustaría que los añada a tu lista o te muestre sus precios en la tabla principal?`, userType, userGender, 'serio'));
+                    } else {
+                        addChatMessage('bot', adaptBotResponse(`Analicé la imagen y la descripción general es: "${identifiedText}". Sin embargo, no pude identificar productos específicos de nuestra base de datos. ¿Hay algo más en lo que pueda ayudarte?`, userType, userGender, 'serio'));
+                    }
+                }
+                cameraCanvas.classList.add('hidden'); // Ocultar el canvas de la foto después del análisis
+
+            } catch (error) {
+                console.error('Error al llamar al LLM de visión:', error);
+                addChatMessage('bot', adaptBotResponse('Lo siento, tuve problemas para analizar la imagen. Por favor, inténtalo de nuevo más tarde.', userType, userGender, 'serio'));
+                cameraCanvas.classList.add('hidden'); // Ocultar el canvas de la foto en caso de error
+            }
+        }
+
+
+        // --- Preguntar tipo de usuario y género al inicio ---
+        function promptUserTypeAndGender() {
+            addChatMessage('bot', '¡Hola! Para poder adaptarme mejor a ti, ¿podrías decirme si eres **hombre** o **mujer**?');
+            const genderOptions = `
+                <div class="chat-options" id="genderOptions">
+                    <button data-gender="masculino">Hombre</button>
+                    <button data-gender="femenino">Mujer</button>
+                    <button data-gender="prefiero no decirlo">Prefiero no decirlo</button>
+                </div>
+            `;
+            chatBox.innerHTML += genderOptions;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            document.getElementById('genderOptions').addEventListener('click', (event) => {
+                if (event.target.tagName === 'BUTTON' && event.target.dataset.gender) {
+                    userGender = event.target.dataset.gender;
+                    localStorage.setItem('userGender', userGender);
+                    document.getElementById('genderOptions').remove(); // Eliminar opciones de género
+
+                    addChatMessage('bot', adaptBotResponse('¡Perfecto! Y ahora, ¿podrías decirme si eres un **niño**, un **adulto**, una persona de la **tercera edad** o alguien con alguna **discapacidad**?', userType, userGender, 'amigable'));
+
+                    const userTypeOptions = `
+                        <div class="chat-options" id="userTypeOptions">
+                            <button data-type="niño">Niño</button>
+                            <button data-type="adulto">Adulto</button>
+                            <button data-type="anciano">Anciano</button>
+                            <button data-type="discapacitado">Discapacidad</button>
+                        </div>
+                    `;
+                    chatBox.innerHTML += userTypeOptions;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+
+                    document.getElementById('userTypeOptions').addEventListener('click', (event) => {
+                        if (event.target.tagName === 'BUTTON' && event.target.dataset.type) {
+                            userType = event.target.dataset.type;
+                            localStorage.setItem('userType', userType);
+                            document.getElementById('userTypeOptions').remove(); // Eliminar opciones de tipo
+
+                            let welcomeMessage = '';
+                            if (userType === 'niño') {
+                                welcomeMessage = '¡Qué bien! Seré tu amigo/a de las compras. ¡Vamos a encontrar cosas geniales!';
+                            } else if (userType === 'adulto') {
+                                welcomeMessage = 'Excelente. Estoy aquí para ayudarte a optimizar tus compras de manera eficiente.';
+                            } else if (userType === 'anciano') {
+                                welcomeMessage = 'Un placer. Estoy a su disposición para hacer sus compras más sencillas y cómodas.';
+                            } else if (userType === 'discapacitado') {
+                                welcomeMessage = 'Comprendido. Mi prioridad es que tu experiencia sea lo más accesible posible. Si hay algo que pueda hacer para ayudarte específicamente, por favor, házmelo saber. Estoy aquí para apoyarte.';
+                            }
+                            addChatMessage('bot', adaptBotResponse(welcomeMessage, userType, userGender, 'amigable'));
+                        }
+                    });
+                }
+            });
+        }
+
+        // --- Inactivity Timer ---
+        function startInactivityTimer() {
+            clearTimeout(inactivityTimer);
+            inactivityTimer = setTimeout(() => {
+                if (helpModal.classList.contains('hidden')) { // Solo si el bot no está ya abierto
+                    openHelp();
+                    addChatMessage('bot', adaptBotResponse('Veo que has estado inactivo por un tiempo. ¿Necesitas ayuda con algo?', userType, userGender, 'amigable'));
+                }
+            }, INACTIVITY_THRESHOLD);
+        }
+
+        function resetInactivityTimer() {
+            startInactivityTimer();
+        }
+
+        // Event listeners para resetear el timer
+        document.addEventListener('mousemove', resetInactivityTimer);
+        document.addEventListener('keydown', resetInactivityTimer);
+        document.addEventListener('click', resetInactivityTimer);
+
+
+        // Debounce para la función de filtro al escribir
+        const debouncedFilterProducts = debounce(filterProducts, 300);
+
+        // Event Listeners
+        productSearchInput.addEventListener('input', debouncedFilterProducts);
+        productSearchInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                filterProducts();
+                suggestionsBox.classList.add('hidden');
+            }
+        });
+        productSearchInput.addEventListener('focusout', () => {
+            hideSuggestionsTimer = setTimeout(() => {
+                suggestionsBox.classList.add('hidden');
+            }, 200);
+        });
+        productSearchInput.addEventListener('focusin', () => {
+            clearTimeout(hideSuggestionsTimer);
+            updateSuggestions(productSearchInput.value);
+        });
+
+        supermarketFilterSelect.addEventListener('change', filterProducts);
+        applyFilterButton.addEventListener('click', filterProducts);
+        // downloadTableJpgButton.addEventListener('click', () => downloadAsJpg(document.getElementById('mainTableSection'), 'comparativa_precios_supermercados.jpg')); // Eliminado
+
+        // Event listener para el botón de descargar lista personalizada
+        downloadCustomListJpgButton.addEventListener('click', () => {
+            if (customProducts.length === 0) {
+                addChatMessage('bot', adaptBotResponse('Tu lista está vacía, no hay nada que descargar.', userType, userGender, 'serio'));
+                return;
+            }
+            // Directamente descargar sin previsualización
+            downloadAsJpg(document.getElementById('customListContainer'), 'mi_lista_supermercado.jpg');
+        });
+
+
+        floatingAssistantButton.addEventListener('click', openHelp);
+        closeHelpModalButton.addEventListener('click', closeHelp);
+        sendChatButton.addEventListener('click', () => handleChatInput());
+        chatInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                handleChatInput();
+            }
+        });
+
+        chatOptionsContainer.addEventListener('click', (event) => {
+            if (event.target.tagName === 'BUTTON' && event.target.dataset.query) {
+                handleChatInput(event.target.dataset.query);
+            }
+        });
+        
+        clearCustomListButton.addEventListener('click', clearCustomList);
+        createNewListButton.addEventListener('click', createNewList);
+        analyzeListButton.addEventListener('click', analyzeCustomListSavings); // Solo se llama aquí
+
+        openLocationsButton.addEventListener('click', () => {
+            supermarketLocationsContainer.classList.remove('hidden');
+            mainTableSection.classList.add('hidden');
+            customListContainer.classList.add('hidden-on-empty'); // Ocultar al cambiar de sección
+            savingRecommendationDiv.classList.add('hidden');
+            supermarketLocationsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        closeLocationsButton.addEventListener('click', () => {
+            supermarketLocationsContainer.classList.add('hidden');
+            // Decidir si mostrar la lista personalizada o la tabla principal después de cerrar direcciones
+            if (customProducts.length > 0) {
+                customListContainer.classList.remove('hidden-on-empty');
+                analyzeCustomListSavings(); // Recalcular y mostrar recomendación si hay productos
+            } else {
+                mainTableSection.classList.remove('hidden');
+            }
+        });
+
+
+        // Renderizar la tabla inicial y la lista personalizada al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTable(products);
+            renderCustomList();
+            renderSupermarketLocations();
+            updateWifiStatus();
+            startInactivityTimer(); // Iniciar el timer de inactividad al cargar
+
+            // Mostrar la lista personalizada por defecto al cargar si tiene productos, sino ocultarla
+            if (customProducts.length > 0) {
+                customListContainer.classList.remove('hidden-on-empty');
+            } else {
+                customListContainer.classList.add('hidden-on-empty');
+            }
+            mainTableSection.classList.add('hidden');
+            supermarketLocationsContainer.classList.add('hidden');
+            savingRecommendationDiv.classList.add('hidden'); // Ocultar al inicio
+        });
+    </script>
+<!-- Pie de página de autoría -->
+<footer class="text-center text-sm text-gray-600 mt-10 mb-4">
+    Hecho por <strong>Samuel Alejandro Carmona Ruiz</strong> - Teléfono: <strong>0412-2569233</strong>
+</footer>
+<script>
+// Simulación de análisis de imagen de producto
+document.getElementById('takePhotoButton').addEventListener('click', async function () {
+    const canvas = document.getElementById('cameraCanvas');
+    const context = canvas.getContext('2d');
+    const video = document.getElementById('cameraFeed');
+
+    // Dibujar el frame actual del video en el canvas
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Mostrar mensaje de análisis simulado
+    const chatBox = document.getElementById('chatBox');
+    const userMessage = document.createElement('div');
+    userMessage.className = 'chat-message user';
+    userMessage.textContent = 'Foto tomada. ¿Qué producto es y cuál es su mejor precio?';
+    chatBox.appendChild(userMessage);
+
+    const botMessage = document.createElement('div');
+    botMessage.className = 'chat-message bot';
+    botMessage.innerHTML = 'Analizando imagen... <br><strong>Resultado simulado:</strong><br>Producto: Harina PAN (1kg)<br>Mejor precio: <span style="color: green; font-weight: bold;">$1.75 en El Plaza</span>';
+    chatBox.appendChild(botMessage);
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+});
+</script>
+
+<!-- Added: WebView & mobile compatibility helpers -->
+<script>
+  // Register service worker (optional, enables future offline/caching; network-first below)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/service-worker.js').catch(function(err){
+      console.warn('SW registration failed:', err);
+    });
+  }
+
+  // Ensure touch events trigger click for elements that may not respond inside some WebViews (Google Sites issues)
+  document.addEventListener('DOMContentLoaded', function(){
+    try {
+      var sel = 'button, a[role="button"], input[type="button"], .btn, .clickable';
+      document.querySelectorAll(sel).forEach(function(el){
+        // avoid double-binding if already bound
+        if (!el.dataset.touchBound) {
+          el.addEventListener('touchstart', function(ev){
+            // For anchors, allow default; for others trigger click
+            if (el.tagName.toLowerCase() !== 'a') {
+              ev.preventDefault();
+              el.click();
+            }
+          }, {passive: false});
+          el.dataset.touchBound = '1';
+        }
+      });
+    } catch(e) {
+      console.warn('touch binding error', e);
+    }
+  });
+
+  // Helper: force focus removal on touch to avoid sticky :active effects
+  document.addEventListener('touchend', function(){ try{ document.activeElement && document.activeElement.blur(); }catch(e){} });
+</script>
+
+</body>
+</html>
